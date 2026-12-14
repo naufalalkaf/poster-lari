@@ -307,6 +307,9 @@
       margin-top: 2px;
     }
 
+    .vopts { border: 1px solid rgba(255,255,255,.16); border-radius: 8px; padding: 8px 12px; margin: 0; display: grid; gap: 6px; }
+    .vopts label { display: flex; flex-direction: row; align-items: center; gap: 8px; margin: 0; }
+    .vopts input { width: auto; margin: 0; }
     #stage { width: min(100%, 405px); aspect-ratio: 9/16; position: relative; flex: none; }
     #stage canvas { max-width: none; max-height: none; border: 0; border-radius: 0; }
     #map, #view { position: absolute; inset: 0; }
@@ -627,6 +630,7 @@
 <label>Kelancaran<select id="fps"><option value="60" selected>60 fps (waktu pembuatan sekitar 2 kali)</option><option value="30">30 fps (lebih cepat dibuat)</option></select></label>
 <label>Rasio video<select id="shape"><option value="1080x1920">9:16 (story, status)</option><option value="1080x1440">3:4 (potret)</option><option value="1080x1350">4:5 (feed Instagram)</option><option value="1080x1080">1:1 (persegi)</option><option value="1440x1080">4:3 (lanskap)</option><option value="1920x1080">16:9 (layar lebar)</option></select></label>
 <label>Sembunyikan awal dan akhir rute<select id="ftrim"><option value="0">Tidak</option><option value="200" selected>200 m</option><option value="500">500 m</option></select></label>
+<fieldset class="vopts"><legend>Tampilkan di video</legend><label><input type="checkbox" id="oTime" checked> Waktu berjalan</label><label><input type="checkbox" id="oSplit" checked> Split per km</label><label><input type="checkbox" id="oDate" checked> Tanggal dan jam</label></fieldset>
 <label>Posisi waktu <input id="seek" type="range" min="0" max="1000" value="0" disabled></label>
 <button id="play" disabled>Putar</button>
 <button id="rec" disabled>Buat dan unduh video</button>
@@ -1014,9 +1018,17 @@ function show(sec){
       ['Jarak',comma((run>0?offset+d:0)*((a.dist||full)/full)/1000),'km']]};
   }
   hud.sum=summary;
+  if($('oTime').checked){
+    const v=!route.timed?'–':clock(summary?route.total:run>0?route.timeAt(offset+d):0);
+    hud.time=[summary?'Total Waktu':'Waktu',v,(summary?route.total:route.timeAt(offset+d))<3600?'menit':'jam'];
+  }else hud.time=null;
+  const km=Math.floor((offset+d)*route.scale/1000), since=offset+d-km*1000/route.scale;
+  hud.split=$('oSplit').checked&&!summary&&run>0&&km>=1&&route.splits[km-1]>0&&since<Math.min(900,2.5*len/(t4-t2-1))
+    ?`KM ${km}  ·  ${mmss(route.splits[km-1])}`:null;
   map.triggerRepaint();
 }
 const mmss=s=>{const x=Math.round(s);return `${Math.floor(x/60)}:${String(x%60).padStart(2,'0')}`};
+const clock=x=>x<3600?mmss(x):`${Math.floor(x/3600)}:${String(Math.floor(x/60)%60).padStart(2,'0')}:${String(Math.floor(x%60)).padStart(2,'0')}`;
 const comma=n=>n.toFixed(1).replace('.',',');
 
 function choose(){
@@ -1027,6 +1039,15 @@ function choose(){
   const dists=q=>{const c=[0];for(let i=1;i<q.length;i++)c.push(c[i-1]+haversineDistance(q[i-1],q[i]));return c};
   const whole=dists(a.pts);
   route={p,a,c:dists(p),offset:whole[a.pts.indexOf(p[0])],full:whole[whole.length-1]};
+  {const q=a.pts, clock=[0];
+  for(let i=1;i<q.length;i++){const dt=q[i][2]-q[i-1][2], dd=whole[i]-whole[i-1];clock.push(clock[i-1]+(dt>0&&!(dt>10&&dd/dt<1)?dt:0))}
+  const total=clock[clock.length-1], k=total>0&&a.time>0?a.time/total:1, T=clock.map(t=>t*k);
+  route.timed=total>0;route.scale=(a.dist||route.full)/route.full;route.total=a.time>0?a.time:total;
+  route.timeAt=x=>{let lo=0,hi=whole.length-1;while(hi-lo>1){const m=(lo+hi)>>1;whole[m]<=x?lo=m:hi=m}
+    const r=whole[hi]>whole[lo]?clamp((x-whole[lo])/(whole[hi]-whole[lo])):0;return T[lo]+(T[hi]-T[lo])*r};
+  route.splits=[];if(route.timed)for(let n=1;n*1000<=(a.dist||route.full);n++)route.splits.push(route.timeAt(n*1000/route.scale)-route.timeAt((n-1)*1000/route.scale));
+  const start=q[0][2], when=Number.isFinite(start)?new Date(start*1000):a.date;
+  route.when=when&&!isNaN(when)?when.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' · '+when.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):''}
   route.top=overview();
   placesReady=worker?Promise.resolve():loadPlaces(p);
   last=0;$('seek').value=0;show(0);
@@ -1060,7 +1081,7 @@ map.on('render',()=>{
       g.strokeStyle=color;g.lineWidth=width*u;g.stroke();
     }
     // area tulisan judul dan angka tidak boleh ditimpa nama
-    const used=[[W*.12,25*u,W*.88,128*u],...[.17,.5,.83].map(x=>[W*x-48*u,140*u,W*x+48*u,262*u])];
+    const used=[[W*.1,25*u,W*.9,154*u],[W*.02,154*u,W*.98,280*u]];if(hud.split)used.push([W*.22,H-78*u,W*.78,H-28*u]);
     if(marks.runner){const q=screen(marks.runner);if(q)used.push([q[0]-14*u,q[1]-14*u,q[0]+14*u,q[1]+14*u])}
     g.textAlign='center';
     for(const pl of places){
@@ -1077,19 +1098,29 @@ map.on('render',()=>{
   }
   if(route&&marks.start)circle(marks.start,7,'#7ccf4a','#20380f',2);
   if(route&&marks.runner)circle(marks.runner,9,'#ff4d00','#fff',3.5);
-  const say=(s,x,y,size,w=700,color='#fff')=>{g.font=`${w} ${size*u}px system-ui,sans-serif`;g.textAlign='center';g.fillStyle=color;g.shadowColor='rgba(0,0,0,.8)';g.shadowBlur=7*u;g.fillText(s,x,y*u,W*.9);g.shadowBlur=0};
+  const say=(s,x,y,size,w=700,color='#fff',max=W*.9)=>{g.font=`${w} ${size*u}px system-ui,sans-serif`;g.textAlign='center';g.fillStyle=color;g.shadowColor='rgba(0,0,0,.8)';g.shadowBlur=7*u;g.fillText(s,x,y*u,max);g.shadowBlur=0};
   if(route){
-    const shade=g.createLinearGradient(0,0,0,280*u);shade.addColorStop(0,'rgba(0,0,0,.55)');shade.addColorStop(1,'rgba(0,0,0,0)');
-    g.fillStyle=shade;g.fillRect(0,0,W,280*u);
+    const date=$('oDate').checked?route.when:'', down=date?16:0;
+    const cols=[...(hud.cols||[]),...(hud.time?[hud.time]:[])], four=cols.length>3, gap=Math.min(W/cols.length,(four?150:200)*u);
+    const shade=g.createLinearGradient(0,0,0,(280+down)*u);shade.addColorStop(0,'rgba(0,0,0,.55)');shade.addColorStop(1,'rgba(0,0,0,0)');
+    g.fillStyle=shade;g.fillRect(0,0,W,(280+down)*u);
     say($('ftitle').value.toUpperCase(),W/2,92,32,900);
     say(route.a.name||'Lari',W/2,130,15);
-    (hud.cols||[]).forEach(([label,v,unit],i)=>{const x=W/2+(i-1)*Math.min(W/3,200*u);
-      say(label,x,168,14,600);say(v,x,210,38,800);say(unit,x,246,15)});
+    if(date)say(date,W/2,149,12,500,'#e6e6e6');
+    cols.forEach(([label,v,unit],i)=>{const x=W/2+(i-(cols.length-1)/2)*gap, max=gap-8*u;
+      say(label,x,168+down,14,600,'#fff',max);say(v,x,210+down,four?31:38,800,'#fff',max);say(unit,x,246+down,15,700,'#fff',max)});
+    if(hud.split){
+      g.font=`800 ${24*u}px system-ui,sans-serif`;
+      const w=g.measureText(hud.split).width+36*u, y=H-74*u;
+      g.fillStyle='rgba(0,0,0,.66)';g.beginPath();g.roundRect(W/2-w/2,y,w,42*u,21*u);g.fill();
+      say(hud.split,W/2,(y+30*u)/u,24,800);
+    }
   }
   g.font=`400 ${8*u}px system-ui,sans-serif`;g.textAlign='left';g.fillStyle='#ddd';
   g.fillText('© Esri, Maxar · © OpenStreetMap · OpenFreeMap · Terrain: Mapzen/AWS',8*u,H-8*u);
 });
 
+for(const id of ['oTime','oSplit','oDate'])$(id).onchange=()=>{if(route){hudAt=-1;show($('seek').value/1000*+$('dur').value)}};
 function stop(){
   cancelAnimationFrame(raf);raf=0;job++;$('play').textContent='Putar';
 }
