@@ -320,6 +320,26 @@
       .preview-wrap { order: -1; }
       .preview-wrap > canvas { width: auto; max-width: 100%; max-height: 56vh; }
     }
+
+    body { font-size: 16px; line-height: 1.618; }
+    nav { gap: 8px; padding-top: 21px; }
+    nav button { font-size: 13px; padding: 8px 13px; }
+    .nav-pill-info { font-size: 13px; padding: 8px 13px; }
+    main { gap: 34px; padding-top: 21px; padding-bottom: 34px; }
+    .controls { gap: 13px; }
+    h1 { font-size: 26px; }
+    p, label, .status-badge { font-size: 13px; }
+    label { gap: 5px; }
+    input, select, button { font-size: 16px; padding: 8px 13px; border-radius: 8px; }
+    .btn-subtle, .dropzone input[type="file"] { font-size: 13px; padding: 8px 13px; }
+    .dropzone, .status-badge, .hint-warn, .mini-card { padding: 13px; }
+    .btn-row, .summary-strip, .grid-2 { gap: 8px; }
+    .mini-card .k { font-size: 10px; }
+    .mini-card .v { font-size: 16px; }
+    .vopts { padding: 8px 13px; gap: 8px; }
+    .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-2 > *, .controls label { min-width: 0; }
+    .controls select, .controls input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]) { width: 100%; min-width: 0; }
   </style>
 </head>
 <body>
@@ -626,6 +646,7 @@
 <p>Data diambil dari berkas yang diunggah di halaman Poster.</p>
 <label>Pilih lari<select id="pick" disabled></select></label>
 <label>Judul di video <input id="ftitle" value="LARI SAYA" maxlength="24"></label>
+<label>Nama akun atau pelari (boleh kosong)<input id="fwho" maxlength="32" placeholder="@akunanda"></label>
 <label>Durasi video<select id="dur"><option value="35">35 detik</option><option value="55" selected>55 detik</option><option value="75">75 detik</option></select></label>
 <label>Kelancaran<select id="fps"><option value="60" selected>60 fps (waktu pembuatan sekitar 2 kali)</option><option value="30">30 fps (lebih cepat dibuat)</option></select></label>
 <label>Rasio video<select id="shape"><option value="1080x1920">9:16 (story, status)</option><option value="1080x1440">3:4 (potret)</option><option value="1080x1350">4:5 (feed Instagram)</option><option value="1080x1080">1:1 (persegi)</option><option value="1440x1080">4:3 (lanskap)</option><option value="1920x1080">16:9 (layar lebar)</option></select></label>
@@ -652,7 +673,7 @@
     let g = null, ACC = '#ff4d00';
     const ink = null;
 function text(s,x,y,size,color,o={}){
-  g.font=`${o.w||400} ${size}px ${o.head?'Unbounded':'Inter'}, sans-serif`;
+  g.font=`${o.w||400} ${phiSize(size)}px ${o.head?'Unbounded':'Inter'}, sans-serif`;
   g.fillStyle=ink&&color!==ACC?ink:color;g.textAlign=o.align||'left';g.letterSpacing=(o.ls||0)+'px';
   g.fillText(s,x,y);const w=g.measureText(s).width;g.letterSpacing='0px';return w;
 }
@@ -704,7 +725,7 @@ function findings(L,M,y,now){
   return out;
 }
 function wrap(str,x,y,max,size,color){
-  g.font=`400 ${size}px Inter, sans-serif`;
+  size=phiSize(size);g.font=`400 ${size}px Inter, sans-serif`;
   let line='';
   for(const w of str.split(' ')){
     if(line&&g.measureText(line+' '+w).width>max){text(line,x,y,size,color);y+=size*1.5;line=w}
@@ -716,6 +737,7 @@ const FG='#f1efec', MUT='#8d8d93';
 function begin(title,y,H){
   const c=$('cardCanvas');c.width=1080;c.height=H;g=c.getContext('2d');
   g.fillStyle='#0e0e10';g.fillRect(0,0,1080,H);
+  g.setTransform(970/992,0,0,970/992,540*(1-970/992),0);
   text(title+(isDemoData?' · DATA CONTOH':''),44,86,15,ACC,{w:700,ls:3});
   text($('handle').value,1036,86,17,FG,{w:600,align:'right'});
   text(y==='all'?'Semua tahun':y,44,190,y==='all'?70:96,FG,{w:800,head:1});
@@ -1081,13 +1103,13 @@ map.on('render',()=>{
       g.strokeStyle=color;g.lineWidth=width*u;g.stroke();
     }
     // area tulisan judul dan angka tidak boleh ditimpa nama
-    const used=[[W*.1,25*u,W*.9,154*u],[W*.02,154*u,W*.98,280*u]];if(hud.split)used.push([W*.22,H-78*u,W*.78,H-28*u]);
+    const used=[[W*.1,25*u,W*.9,185*u],[W*.02,150*u,W*.98,265*u]];if(hud.split)used.push([W*.22,H-78*u,W*.78,H-28*u]);
     if(marks.runner){const q=screen(marks.runner);if(q)used.push([q[0]-14*u,q[1]-14*u,q[0]+14*u,q[1]+14*u])}
     g.textAlign='center';
     for(const pl of places){
       if(used.length>28)break;
       const q=screen(pl.ll,9);if(!q)continue;
-      const size=(pl.rank<2?17:pl.rank<4?13:11)*u;g.font=`700 ${size}px system-ui,sans-serif`;
+      const size=(pl.rank<2?16:pl.rank<4?13:10)*u;g.font=`700 ${size}px system-ui,sans-serif`;
       const w=g.measureText(pl.name).width, box=[q[0]-w/2-4*u,q[1]-size,q[0]+w/2+4*u,q[1]+5*u];
       if(box[0]<0||box[2]>W||box[1]<12*u||box[3]>H-22*u)continue;
       if(used.some(o=>box[0]<o[2]&&box[2]>o[0]&&box[1]<o[3]&&box[3]>o[1]))continue;
@@ -1100,26 +1122,28 @@ map.on('render',()=>{
   if(route&&marks.runner)circle(marks.runner,9,'#ff4d00','#fff',3.5);
   const say=(s,x,y,size,w=700,color='#fff',max=W*.9)=>{g.font=`${w} ${size*u}px system-ui,sans-serif`;g.textAlign='center';g.fillStyle=color;g.shadowColor='rgba(0,0,0,.8)';g.shadowBlur=7*u;g.fillText(s,x,y*u,max);g.shadowBlur=0};
   if(route){
-    const date=$('oDate').checked?route.when:'', down=date?16:0;
+    const date=$('oDate').checked?route.when:'', who=$('fwho').value.trim(), up=who?21:0, down=up+(date?21:0);
     const cols=[...(hud.cols||[]),...(hud.time?[hud.time]:[])], four=cols.length>3, gap=Math.min(W/cols.length,(four?150:200)*u);
-    const shade=g.createLinearGradient(0,0,0,(280+down)*u);shade.addColorStop(0,'rgba(0,0,0,.55)');shade.addColorStop(1,'rgba(0,0,0,0)');
-    g.fillStyle=shade;g.fillRect(0,0,W,(280+down)*u);
-    say($('ftitle').value.toUpperCase(),W/2,92,32,900);
-    say(route.a.name||'Lari',W/2,130,15);
-    if(date)say(date,W/2,149,12,500,'#e6e6e6');
+    const shade=g.createLinearGradient(0,0,0,(260+down)*u);shade.addColorStop(0,'rgba(0,0,0,.55)');shade.addColorStop(1,'rgba(0,0,0,0)');
+    g.fillStyle=shade;g.fillRect(0,0,W,(260+down)*u);
+    say($('ftitle').value.toUpperCase(),W/2,89,33,900);
+    if(who)say(who,W/2,115,16,600,'#ffb38f');
+    say(route.a.name||'Lari',W/2,115+up,16);
+    if(date)say(date,W/2,136+up,13,500,'#e6e6e6');
     cols.forEach(([label,v,unit],i)=>{const x=W/2+(i-(cols.length-1)/2)*gap, max=gap-8*u;
-      say(label,x,168+down,14,600,'#fff',max);say(v,x,210+down,four?31:38,800,'#fff',max);say(unit,x,246+down,15,700,'#fff',max)});
+      say(label,x,157+down,13,600,'#fff',max);say(v,x,196+down,33,800,'#fff',max);say(unit,x,217+down,13,700,'#fff',max)});
     if(hud.split){
-      g.font=`800 ${24*u}px system-ui,sans-serif`;
+      g.font=`800 ${26*u}px system-ui,sans-serif`;
       const w=g.measureText(hud.split).width+36*u, y=H-74*u;
       g.fillStyle='rgba(0,0,0,.66)';g.beginPath();g.roundRect(W/2-w/2,y,w,42*u,21*u);g.fill();
-      say(hud.split,W/2,(y+30*u)/u,24,800);
+      say(hud.split,W/2,(y+30*u)/u,26,800);
     }
   }
   g.font=`400 ${8*u}px system-ui,sans-serif`;g.textAlign='left';g.fillStyle='#ddd';
   g.fillText('© Esri, Maxar · © OpenStreetMap · OpenFreeMap · Terrain: Mapzen/AWS',8*u,H-8*u);
 });
 
+$('fwho').oninput=()=>{$('fwho').dataset.typed=1;if(route)map.triggerRepaint()};
 for(const id of ['oTime','oSplit','oDate'])$(id).onchange=()=>{if(route){hudAt=-1;show($('seek').value/1000*+$('dur').value)}};
 function stop(){
   cancelAnimationFrame(raf);raf=0;job++;$('play').textContent='Putar';
@@ -1198,6 +1222,9 @@ $('shape').onchange=()=>{
       return {
         open() {
           map.resize();
+          const h = $('handle').value.trim();
+          if (!$('fwho').dataset.typed) $('fwho').value = h === '@namaanda' ? '' : h;
+          if (route) map.triggerRepaint();
           if (seen === activities) return;
           seen = activities; stop(); route = null;
           list = activities.filter(a => a.pts.length > 1).reverse();
@@ -2440,13 +2467,16 @@ $('shape').onchange=()=>{
       return filtered.sort((a, b) => a.date - b.date);
     }
 
+    function phiSize(s) {
+      return s <= 15 ? 16 : s <= 22 ? 20 : s <= 29 ? 26 : s <= 37 ? 33 : s <= 47 ? 42 : s <= 60 ? 53 : s <= 77 ? 68 : s <= 98 ? 86 : s <= 125 ? 110 : 140;
+    }
     function drawCanvasText(ctx, str, x, y, size, color, opts = {}, inkOverride = null) {
       const accent = getActiveAccent();
       const isAccentColor = color === COLORS.accent || color === accent;
       const fontFamily = opts.head
         ? "'Unbounded', 'Arial Black', system-ui, sans-serif"
         : "'Inter', system-ui, -apple-system, sans-serif";
-      ctx.font = `${opts.w || 400} ${size}px ${fontFamily}`;
+      ctx.font = `${opts.w || 400} ${phiSize(size)}px ${fontFamily}`;
       ctx.fillStyle = inkOverride && !isAccentColor ? inkOverride : color;
       ctx.textAlign = opts.align || 'left';
       ctx.letterSpacing = `${opts.ls || 0}px`;
@@ -2529,6 +2559,7 @@ $('shape').onchange=()=>{
         ctx.fillStyle = COLORS.bg;
         ctx.fillRect(0, 0, W, H);
       }
+      ctx.transform(970 / 992, 0, 0, 970 / 992, W / 2 * (1 - 970 / 992), 0);
 
       const customLoc = (dom.locationTag.value || '').trim().toUpperCase();
       const headerTag = isDemoData
@@ -2544,7 +2575,7 @@ $('shape').onchange=()=>{
         ? (selectedYear || '')
         : (years.length === 0 ? '' : (years[0] === years[years.length - 1] ? String(years[0]) : `${years[0]}–${years[years.length - 1]}`));
 
-      ctx.font = "800 150px 'Unbounded', 'Arial Black', system-ui, sans-serif";
+      ctx.font = "800 140px 'Unbounded', 'Arial Black', system-ui, sans-serif";
       ctx.fillStyle = inkOverride || COLORS.fg;
       ctx.textAlign = 'left';
       ctx.fillText(yearHeading, 44, 238, 600);
@@ -2886,11 +2917,11 @@ $('shape').onchange=()=>{
 
       // Header atas
       const yearLabel = selectedYear === 'all' ? 'SEMUA TAHUN' : selectedYear;
-      drawCanvasText(ctx, `JAM MULAI ${yearLabel}`, 58, 76, 14, COLORS.softMuted, { w: 700, ls: 3.5 });
-      drawCanvasText(ctx, '24 JAM', W - 58, 76, 14, COLORS.softMuted, { w: 700, ls: 3.5, align: 'right' });
+      drawCanvasText(ctx, `JAM MULAI ${yearLabel}`, 55, 76, 14, COLORS.softMuted, { w: 700, ls: 3.5 });
+      drawCanvasText(ctx, '24 JAM', W - 55, 76, 14, COLORS.softMuted, { w: 700, ls: 3.5, align: 'right' });
 
       // Judul besar "AM VS PM"
-      let titleX = 58;
+      let titleX = 55;
       titleX += drawCanvasText(ctx, 'AM', titleX, 212, 118, accent, { w: 800, head: true });
       titleX += drawCanvasText(ctx, ' VS ', titleX, 212, 118, COLORS.fg, { w: 800, head: true });
       drawCanvasText(ctx, 'PM', titleX, 212, 118, accent, { w: 800, head: true });
@@ -3032,11 +3063,14 @@ $('shape').onchange=()=>{
         while (usedY[side].some(y => Math.abs(y - elbowY) < 52)) elbowY -= 52;
         usedY[side].push(elbowY);
         const elbowX = side === 'left' ? px - 28 : px + 28;
-        const endX = side === 'left' ? Math.max(200, elbowX - 48) : Math.min(W - 200, elbowX + 48);
+        ctx.font = `400 ${phiSize(13)}px 'Inter', system-ui, sans-serif`;
+        const tw = ctx.measureText(subLabel).width + 10;
+        const endX = side === 'left' ? Math.max(55 + tw, elbowX - 48) : Math.min(W - 55 - tw, elbowX + 48);
+        const bendX = side === 'left' ? Math.max(elbowX, endX + 12) : Math.min(elbowX, endX - 12);
 
         ctx.beginPath();
         ctx.moveTo(px, py);
-        ctx.lineTo(elbowX, elbowY);
+        ctx.lineTo(bendX, elbowY);
         ctx.lineTo(endX, elbowY);
         ctx.strokeStyle = '#686872';
         ctx.lineWidth = 1.2;
@@ -3432,11 +3466,11 @@ $('shape').onchange=()=>{
 
       // Header atas
       const yearLabel = selectedYear === 'all' ? 'SEMUA TAHUN' : selectedYear;
-      drawCanvasText(ctx, `JEJAK ${yearLabel}`, 56, 76, 14, accent, { w: 700, ls: 3.5 });
-      drawCanvasText(ctx, `${primaryCluster.runs.length} RUTE`, W - 56, 76, 14, COLORS.softMuted, { w: 700, ls: 3.5, align: 'right' });
+      drawCanvasText(ctx, `JEJAK ${yearLabel}`, 55, 76, 14, accent, { w: 700, ls: 3.5 });
+      drawCanvasText(ctx, `${primaryCluster.runs.length} RUTE`, W - 55, 76, 14, COLORS.softMuted, { w: 700, ls: 3.5, align: 'right' });
 
       // Judul Kota Utama Besar
-      drawCanvasText(ctx, displayCityTitle, 56, 212, 112, accent, { w: 800, head: true, maxW: W - 112 });
+      drawCanvasText(ctx, displayCityTitle, 55, 212, 112, accent, { w: 800, head: true, maxW: W - 110 });
 
       // Area Peta Utama (Hero Heatmap)
       const mapBoxX = 240;
@@ -3506,11 +3540,11 @@ $('shape').onchange=()=>{
       // Strip KOTA LAIN (7 kartu mini kota/gunung sekunder)
       const stripHeaderY = 1045;
       const otherRunsTotal = otherClusters.reduce((s, c) => s + c.runs.length, 0);
-      drawCanvasText(ctx, 'KOTA LAIN', 56, stripHeaderY, 13, COLORS.softMuted, { w: 700, ls: 2.5 });
+      drawCanvasText(ctx, 'KOTA LAIN', 55, stripHeaderY, 13, COLORS.softMuted, { w: 700, ls: 2.5 });
       drawCanvasText(
         ctx,
         `${otherRunsTotal} LARI DI ${otherClusters.length} LOKASI`,
-        W - 56,
+        W - 55,
         stripHeaderY,
         13,
         COLORS.softMuted,
@@ -3527,7 +3561,7 @@ $('shape').onchange=()=>{
       }
 
       for (let i = 0; i < Math.min(maxCards, otherClusters.length); i++) {
-        const cx = 56 + i * (cardSize + cardGap);
+        const cx = 55 + i * (cardSize + cardGap);
         const cluster = otherClusters[i];
 
         ctx.fillStyle = COLORS.card;
@@ -3565,7 +3599,7 @@ $('shape').onchange=()=>{
       // Garis pemisah & 4 Kolom KPI Utama
       const kpiTopY = 1288;
       ctx.fillStyle = COLORS.border;
-      ctx.fillRect(56, kpiTopY, W - 112, 1);
+      ctx.fillRect(55, kpiTopY, W - 110, 1);
 
       const kpiStep = (W - 112) / 4;
       const jejakKpis = [
@@ -3576,7 +3610,7 @@ $('shape').onchange=()=>{
       ];
 
       jejakKpis.forEach((k, idx) => {
-        const kx = 56 + idx * kpiStep;
+        const kx = 55 + idx * kpiStep;
         drawCanvasText(ctx, k.label, kx, kpiTopY + 34, 13, COLORS.muted, { w: 700, ls: 2 });
         const vw = drawCanvasText(ctx, k.val, kx, kpiTopY + 84, 42, COLORS.fg, { w: 800, head: true });
         if (k.unit) {
@@ -3587,9 +3621,9 @@ $('shape').onchange=()=>{
       // Dua Kolom Bawah: TITIK START (kiri) & LEWAT (kanan)
       const colsTopY = 1435;
       ctx.fillStyle = COLORS.border;
-      ctx.fillRect(56, colsTopY, W - 112, 1);
+      ctx.fillRect(55, colsTopY, W - 110, 1);
 
-      const leftColX = 56;
+      const leftColX = 55;
       const rightColX = 566;
       const colW = 458;
 
@@ -3657,11 +3691,11 @@ $('shape').onchange=()=>{
       drawCanvasText(
         ctx,
         `Peta besar: lari yang mulai di ${cityNiceName} dan sekitarnya, makin terang makin sering dilewati. Peta kecil beda skala.`,
-        56,
+        55,
         H - 36,
         13,
         COLORS.muted,
-        { maxW: W - 112 }
+        { maxW: W - 110 }
       );
 
       ctx.restore();
@@ -3915,6 +3949,7 @@ $('shape').onchange=()=>{
     }
 
     function drawWrappedText(ctx, text, x, y, maxWidth, fontSize, color) {
+      fontSize = phiSize(fontSize);
       ctx.font = `400 ${fontSize}px 'Inter', system-ui, sans-serif`;
       let line = '';
       for (const word of text.split(' ')) {
@@ -3957,6 +3992,7 @@ $('shape').onchange=()=>{
 
       ctx.fillStyle = COLORS.bg;
       ctx.fillRect(0, 0, 1080, 6400);
+      ctx.transform(970 / 992, 0, 0, 970 / 992, 540 * (1 - 970 / 992), 0);
 
       const sourcesLabel = [...extraData.sources].join(' + ') || 'Data Contoh';
       drawCanvasText(ctx, isDemoData ? 'ANALISIS · DATA CONTOH' : `ANALISIS · ${sourcesLabel.toUpperCase()}`, 44, 86, 15, accent, { w: 700, ls: 3 });
@@ -4269,7 +4305,7 @@ $('shape').onchange=()=>{
         dynCards.forEach((c, idx) => {
           const dx = 44 + idx * (dCardW + 12);
           drawRoundedCard(ctx, dx, cursorY, dCardW, 122);
-          drawCanvasText(ctx, c.title, dx + 16, cursorY + 28, 11, COLORS.muted, { w: 700, ls: 1 });
+          drawCanvasText(ctx, c.title, dx + 16, cursorY + 28, 11, COLORS.muted, { w: 700, ls: 1, maxW: dCardW - 32 });
           const vw = drawCanvasText(ctx, c.val, dx + 16, cursorY + 68, 28, COLORS.fg, { w: 700, head: true });
           drawCanvasText(ctx, c.unit, dx + 16 + vw + 6, cursorY + 68, 14, COLORS.softMuted, { w: 600 });
           drawCanvasText(ctx, c.note, dx + 16, cursorY + 98, 12, COLORS.subFg);
@@ -4335,7 +4371,7 @@ $('shape').onchange=()=>{
         cursorY = drawWrappedText(ctx, line, 44, cursorY, 992, 19, COLORS.fg) + 10;
       }
 
-      const finalHeight = Math.max(1200, Math.round(cursorY + 44));
+      const finalHeight = Math.max(1200, Math.round((cursorY + 55) * 970 / 992));
       const target = dom.analysisCanvas;
       target.width = 1080;
       target.height = finalHeight;
