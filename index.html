@@ -340,6 +340,12 @@
     .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .grid-2 > *, .controls label { min-width: 0; }
     .controls select, .controls input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]) { width: 100%; min-width: 0; }
+
+    #tCanvas { background: #000; border-radius: 8px; }
+    @media (max-width: 760px) { #tCanvas { max-height: 56vh; width: auto !important; } }
+
+    .nav-lang { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; opacity: .9; }
+    .nav-lang select { width: auto; min-width: 0; padding: 4px 8px; }
   </style>
 </head>
 <body>
@@ -352,6 +358,8 @@
     <button type="button" data-view="kalender">Kalender</button>
     <button type="button" data-view="teknik">Teknik lari</button>
     <button type="button" data-view="flyover">Flyover 3D</button>
+    <button type="button" data-view="track">Overlay rute</button>
+    <label class="nav-lang">Bahasa gambar <select id="lang" aria-label="Bahasa teks pada gambar dan video"><option value="id">Indonesia</option><option value="en">English</option></select></label>
     <span id="sourceBadge" class="nav-pill-info">Mode: Data Contoh</span>
   </nav>
 
@@ -661,11 +669,183 @@
     <div class="preview-wrap"><div id="stage"><div id="map"></div><canvas id="view"></canvas></div></div>
   </main>
 
+  <main id="viewTrack" hidden>
+    <section class="controls">
+      <h1>Rute di atas video</h1>
+      <p>Rute tergambar bertahap di atas video Anda, lengkap dengan jarak yang berjalan, pace, dan waktu.</p>
+      <label>Pilih lari<select id="tPick" disabled></select></label>
+      <label>Video Anda (boleh kosong)<input type="file" id="tVideo" accept="video/*"></label>
+      <div class="grid-2">
+        <label>Rasio tanpa video<select id="tShape">
+          <option value="1080x1920">9:16 (story)</option><option value="1080x1350">4:5</option>
+          <option value="1080x1080">1:1</option><option value="1350x1080">5:4</option><option value="1920x1080">16:9</option></select></label>
+        <label>Durasi tanpa video<select id="tDur"><option value="10">10 detik</option><option value="15" selected>15 detik</option><option value="20">20 detik</option><option value="30">30 detik</option></select></label>
+      </div>
+      <div class="grid-2">
+        <label>Rute tergambar selama<select id="tDraw"><option value="4">4 detik</option><option value="6">6 detik</option><option value="8" selected>8 detik</option><option value="12">12 detik</option></select></label>
+        <label>Sembunyikan awal dan akhir<select id="tTrim"><option value="0">Tidak</option><option value="200" selected>200 m</option><option value="500">500 m</option><option value="1000">1 km</option></select></label>
+      </div>
+      <div class="grid-2">
+        <label>Penanda awal<input id="tS1" maxlength="24" value="START"></label>
+        <label>Lokasi awal (opsional)<input id="tS2" maxlength="32" placeholder="kosong = tidak tampil"></label>
+        <label>Penanda akhir<input id="tF1" maxlength="24" value="FINISH"></label>
+        <label>Lokasi akhir (opsional)<input id="tF2" maxlength="32" placeholder="kosong = tidak tampil"></label>
+      </div>
+      <label>Teks kanan atas<input id="tTR" maxlength="60" placeholder="kosong = tidak tampil"></label>
+      <label>Teks kiri bawah<input id="tBL" maxlength="60" placeholder="kosong = tidak tampil"></label>
+      <fieldset class="vopts"><legend>Tampilkan</legend>
+        <label><input type="checkbox" id="tStats" checked> Bar jarak, pace, waktu</label>
+        <label><input type="checkbox" id="tFlag" checked> Bendera finis</label>
+        <label><input type="checkbox" id="tLive" checked> Pace dan waktu ikut berjalan</label>
+      </fieldset>
+      <label>Kelancaran<select id="tFps"><option value="30">30 fps</option><option value="60">60 fps</option></select></label>
+      <label>Posisi waktu<input type="range" id="tSeek" min="0" max="1000" value="0" disabled></label>
+      <div class="btn-row"><button type="button" id="tPlay" disabled>Putar pratinjau</button></div>
+      <div class="btn-row"><button type="button" id="tRecMp4" class="btn-primary" disabled>Gabungkan dengan video, unduh MP4</button></div>
+      <div class="btn-row"><button type="button" id="tRecAlpha" disabled>Unduh overlay transparan (WebM)</button></div>
+      <p id="tStatus" class="status-badge"></p>
+    </section>
+    <div class="preview-wrap"><canvas id="tCanvas" width="540" height="960" aria-label="Pratinjau overlay rute"></canvas></div>
+  </main>
+
   <div id="tooltip" class="tooltip" hidden></div>
 
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.5/build/mp4-muxer.js"></script>
+  <script>
+  // Bahasa gambar/video: Indonesia (id) atau English (en). Hanya teks yang tergambar di kanvas yang diterjemahkan.
+  window.I18N = (() => {
+    let lang = 'id';
+    try { const v = localStorage.getItem('posterLang'); if (v === 'en' || v === 'id') lang = v; } catch (e) {}
+    const D = new Map(Object.entries({
+      // label umum
+      'JARAK': 'DISTANCE', 'WAKTU': 'TIME', 'Jarak': 'Distance', 'Waktu': 'Time', 'Total Jarak': 'Total Distance', 'Total Waktu': 'Total Time',
+      'Pace Rata-rata': 'Avg Pace', 'Ketinggian': 'Altitude', 'Total tanjakan': 'Total Ascent', 'menit': 'min', 'jam': 'hours', 'Lari': 'Run',
+      'Semua tahun': 'All years', 'Data contoh': 'Sample data', 'Data Contoh': 'Sample Data',
+      // hari & bulan
+      'Sen': 'Mon', 'Sel': 'Tue', 'Rab': 'Wed', 'Kam': 'Thu', 'Jum': 'Fri', 'Sab': 'Sat', 'Min': 'Sun',
+      'Senin': 'Monday', 'Selasa': 'Tuesday', 'Rabu': 'Wednesday', 'Kamis': 'Thursday', 'Jumat': 'Friday', 'Sabtu': 'Saturday', 'Minggu': 'Sunday',
+      'Mei': 'May', 'Agu': 'Aug', 'Okt': 'Oct', 'Des': 'Dec',
+      // judul halaman gambar
+      'SATU RUTE': 'SINGLE ROUTE', 'KALENDER KONSISTENSI': 'CONSISTENCY CALENDAR', 'TEKNIK LARI': 'RUNNING FORM',
+      'JEJAK SEMUA TAHUN': 'ROUTE MAP ALL YEARS', 'JAM MULAI SEMUA TAHUN': 'START TIMES ALL YEARS',
+      'RUNNING · DATA CONTOH': 'RUNNING · SAMPLE DATA', 'ANALISIS · GARMIN': 'ANALYSIS · GARMIN',
+      'TEMUAN UTAMA': 'KEY FINDINGS', 'PORSI SETAHUN': 'SHARE OF THE YEAR',
+      'PROFIL KEBUGARAN, VO2 MAX & PREDIKSI LOMBA': 'FITNESS PROFILE, VO2 MAX & RACE PREDICTIONS',
+      'DISTRIBUSI ZONA DETAK JANTUNG & EFEK LATIHAN': 'HEART RATE ZONE DISTRIBUTION & TRAINING EFFECT',
+      'DISTRIBUSI HARI & JAM LARI FAVORIT': 'FAVORITE RUN DAYS & HOURS',
+      'KONDISI SUHU & KEBIASAAN WAKTU LARI': 'TEMPERATURE CONDITIONS & RUN TIMING HABITS',
+      'DINAMIKA LARI & BIOMEKANIKA': 'RUNNING DYNAMICS & BIOMECHANICS',
+      'TREN VO2 MAX (ML/KG/MIN)': 'VO2 MAX TREND (ML/KG/MIN)',
+      // kartu & tabel
+      'BERUNTUN TERPANJANG': 'LONGEST STREAK', 'BULAN': 'MONTH', 'CADENCE PER BULAN (LANGKAH/MENIT)': 'CADENCE PER MONTH (STEPS/MIN)',
+      'DETAK JANTUNG': 'HEART RATE', 'DETAK JANTUNG TIAP PENGULANGAN': 'HEART RATE PER REPEAT', 'DILALUI': 'TIMES RUN',
+      'ELEVASI NAIK': 'ELEVATION GAIN', 'TANJAKAN': 'ASCENT', 'HARI': 'DAY', 'HARI FAVORIT': 'FAVORITE DAY', 'JAM FAVORIT': 'FAVORITE HOUR',
+      'JARAK (KM)': 'DISTANCE (KM)', 'JARAK PER BULAN (KM)': 'DISTANCE PER MONTH (KM)', 'JEDA TERPANJANG': 'LONGEST BREAK',
+      'KADENS RATA-RATA': 'AVG CADENCE', 'KOSONG TERPANJANG': 'LONGEST GAP', 'KOTA LAIN': 'OTHER CITIES',
+      'LARI': 'RUNS', 'LARI TERJAUH': 'LONGEST RUN', 'LARI TERUKUR': 'MEASURED RUNS', 'LEWAT': 'PASSED',
+      'MINGGU ADA LARI': 'WEEKS WITH RUNS', 'MINGGU BERUNTUN': 'WEEK STREAK', 'MINGGU KOSONG': 'EMPTY WEEKS',
+      'OSILASI / RASIO VERTIKAL': 'VERTICAL OSCILLATION / RATIO', 'PACE & HR MENURUT SUHU SENSOR': 'PACE & HR BY SENSOR TEMPERATURE',
+      'PACE TERCEPAT': 'FASTEST PACE', 'PACE TIAP PENGULANGAN (MAKIN TINGGI MAKIN CEPAT)': 'PACE PER REPEAT (HIGHER = FASTER)',
+      'PANJANG LANGKAH': 'STRIDE LENGTH', 'PANJANG LANGKAH PER BULAN (CM)': 'STRIDE LENGTH PER MONTH (CM)',
+      'PR · TERJAUH': 'PR · LONGEST', 'PR · TANJAKAN MAKS': 'PR · MAX ASCENT', 'RATA-RATA': 'AVERAGE', 'RATA-RATA JARAK': 'AVG DISTANCE',
+      'TERJAUH': 'LONGEST', 'Terjauh': 'Longest', 'TITIK START': 'START POINTS', 'TOTAL DI RUTE INI': 'TOTAL ON THIS ROUTE',
+      'TOTAL JARAK': 'TOTAL DISTANCE', 'WAKTU DI TIAP ZONA DETAK JANTUNG': 'TIME IN EACH HEART RATE ZONE',
+      'WAKTU KONTAK TANAH': 'GROUND CONTACT TIME', 'WAKTU LARI': 'RUN TIME', 'Tanjakan Maks': 'Max Ascent',
+      'Rata-rata semua lari': 'Average of all runs', 'Stabil': 'Stable',
+      'Urut tanggal, kiri → kanan': 'By date, left → right', 'Urut jarak terjauh, kiri → kanan': 'By longest distance, left → right',
+      'Race   ·   ★ Terjauh   ·   ⚡ Tercepat (≥3 km)': 'Race   ·   ★ Longest   ·   ⚡ Fastest (≥3 km)',
+      'Menjaga Fondasi Aerobik': 'Maintaining Aerobic Base', 'Meningkatkan Kapasitas Aerobik': 'Improving Aerobic Capacity',
+      'Data belum cukup.': 'Not enough data yet.', 'Tidak ada data detak jantung.': 'No heart rate data.',
+      'Tidak ada data cadence.': 'No cadence data.', 'Tidak ada data panjang langkah.': 'No stride length data.',
+      'Satu kotak satu minggu, mulai Senin. Makin terang, makin jauh jaraknya. Kotak abu-abu berarti tidak ada lari.': 'One box per week, starting Monday. Brighter means farther. Gray boxes mean no runs.',
+      'Zona hanya tersedia dari ekspor akun Garmin. Unggah ZIP Garmin untuk melihatnya.': 'Zones are only available from a Garmin account export. Upload the Garmin ZIP to see them.',
+      'Warna aksen: semua pengulangan. Putih: yang terbaru.': 'Accent color: all repeats. White: the latest.',
+      'Belum ada lari pada periode ini.': 'No runs in this period.',
+      'Belum ada aktivitas lari yang memenuhi filter pada periode ini.': 'No runs match the filters for this period.',
+      'Belum ada rute yang dilalui minimal dua kali pada periode ini.': 'No route has been run at least twice in this period.',
+      // satuan
+      'kali': 'times', 'lari': 'runs', 'minggu': 'weeks', 'hari': 'days', 'sesi': 'sessions', 'event': 'events', 'mnt': 'min', 'dtk': 's'
+    }));
+    const ZN = { 'Pemulihan': 'Recovery', 'Aerobik Dasar': 'Aerobic Base', 'Tempo': 'Tempo', 'Ambang Laktat': 'Lactate Threshold', 'VO2 Max': 'VO2 Max' };
+    const BK = { 'Dini Hari': 'Early Morning', 'Pagi': 'Morning', 'Siang': 'Midday', 'Sore': 'Afternoon', 'Malam': 'Night' };
+    const TEMP = { 'Sejuk': 'Cool', 'Hangat': 'Warm', 'Panas': 'Hot' };
+    const hr = s => s.replace(/\(detak jantung rata-rata (\S+) bpm\)/g, '(average heart rate $1 bpm)').replace(/\(detak jantung (\S+)\)/g, '(heart rate $1)');
+    const blk = s => hr(s).replace(' pada 3 bulan aktif pertama', ' over the first 3 active months').replace(' pada 3 bulan aktif terakhir', ' over the last 3 active months');
+    const trend = t => t === 'sama dengan' ? 'the same as' : t.replace(/^naik (\S+) dari$/, 'up $1 from').replace(/^turun (\S+) dari$/, 'down $1 from');
+    const trend2 = t => t === 'stabil dibanding' ? 'flat versus' : t.replace(/^naik (\S+) dibanding$/, 'up $1 versus').replace(/^turun (\S+) dibanding$/, 'down $1 versus');
+    const R = [
+      [/^Konsistensi: (\d+) dari (\d+) minggu tanpa lari sejak lari pertama di periode ini\.$/, 'Consistency: $1 of $2 weeks without a run since the first run in this period.'],
+      [/^Bulan tertinggi: (.+), (\S+) km\.$/, 'Peak month: $1, $2 km.'],
+      [/^Volume 3 bulan penuh terakhir rata-rata (\S+) km per bulan, (.+) 3 bulan sebelumnya\.$/, (m, a, t) => `Volume over the last 3 full months averaged ${a} km per month, ${trend(t)} the previous 3 months.`],
+      [/^Pace rata-rata (.+) dan (.+)\.$/, (m, a, b) => `Average pace ${blk(a)} and ${blk(b)}.`],
+      [/^(\d+) pertama: (.+)\. (\d+) terakhir: (.+)\. Tercepat pada (.+?)\.(?: Tidak dihitung sebagai rekor karena datanya janggal: (.+)\.)?$/,
+        (m, n1, a, n2, b, d, odd) => `First ${n1}: ${hr(a)}. Last ${n2}: ${hr(b)}. Fastest on ${d}.` + (odd ? ` Not counted as a record because the data looks anomalous: ${odd}.` : '')],
+      [/^(•? ?)Tidak dihitung sebagai rekor karena datanya janggal: (.+)\.$/, '$1Not counted as a record because the data looks anomalous: $2.'],
+      [/^Zona dihitung dari pengaturan jam pada (\d+) lari\. Jika detak jantung maksimum di jam keliru, pembagian zona ini ikut keliru\.$/, 'Zones are calculated from the watch settings over $1 runs. If the maximum heart rate on the watch is wrong, these zone splits are wrong too.'],
+      [/^• Konsistensi mingguan: aktif berlari pada (\d+) dari (\d+) minggu \((\d+)%\) sejak sesi pertama di periode ini\.$/, '• Weekly consistency: ran in $1 of $2 weeks ($3%) since the first session in this period.'],
+      [/^• Volume tertinggi: (.+) dengan total (\S+) km \((\d+) sesi\)\.$/, '• Peak volume: $1 with a total of $2 km ($3 sessions).'],
+      [/^• Tren volume 3 bulan penuh terakhir rata-rata (\S+) km\/bulan \((.+) 3 bulan sebelumnya\)\.$/, (m, a, t) => `• Volume trend: the last 3 full months averaged ${a} km/month (${trend2(t)} the previous 3 months).`],
+      [/^• Progres median pace: (.+) menjadi (.+)\.$/, (m, a, b) => `• Median pace progress: ${blk(a)} to ${blk(b)}.`],
+      [/^• Perkembangan VO2 Max: (meningkat|berubah) dari (\S+) menjadi (\S+) ml\/kg\/min \((.+) poin\)\.$/, (m, v, a, b, d) => `• VO2 Max progress: ${v === 'meningkat' ? 'increased' : 'changed'} from ${a} to ${b} ml/kg/min (${d} points).`],
+      [/^• Distribusi intensitas: (\d+)% total waktu lari berada di Zona (\d) \((.+?)\)(?: dengan rata-rata Aerobic Training Effect (\S+))?\.$/,
+        (m, p, z, n, te) => `• Intensity distribution: ${p}% of total run time was in Zone ${z} (${ZN[n] || n})` + (te ? ` with an average Aerobic Training Effect of ${te}` : '') + '.'],
+      [/^• Pace rata-rata tercepat \(≥ (\d+) km\): (.+)\/km pada (.+) \((\S+) km\)\.$/, '• Fastest average pace (≥ $1 km): $2/km on $3 ($4 km).'],
+      [/^Semua lari periode ini ada di (.+)\. Kota lain muncul di sini\.$/, 'All runs in this period are in $1. Other cities would appear here.'],
+      [/^Peta besar: lari yang mulai di (.+) dan sekitarnya, makin terang makin sering dilewati\. Peta kecil beda skala\.$/, 'Large map: runs that start in $1 and nearby, brighter means passed more often. Small maps use a different scale.'],
+      [/^paling pagi · (.+)$/, 'earliest · $1'],
+      [/^Anaerobic TE rata-rata: (\S+)$/, 'Average Anaerobic TE: $1'],
+      [/^Porsi lari ringan \(Z1–Z2\): (\d+)% \(ideal (.+)\)$/, 'Easy-run share (Z1–Z2): $1% (ideal $2)'],
+      [/^Daya rata-rata: (\d+) W$/, 'Average power: $1 W'],
+      [/^Rasio vertikal: (\S+)%$/, 'Vertical ratio: $1%'],
+      [/^Waktu favorit: (.+?) \((.+?)\) \((\d+) sesi\)$/, (m, b, h, n) => `Favorite time: ${BK[b] || b} (${h}) (${n} sessions)`],
+      [/^(\d+) sesi · (.+)$/, '$1 sessions · $2'],
+      [/^(\d+) lari · (.+)$/, '$1 runs · $2'],
+      [/^lari · (.+)$/, 'runs · $1'],
+      [/^(\d+) RUTE$/, '$1 ROUTES'],
+      [/^(\d+) LARI DI (\d+) LOKASI$/, '$1 RUNS IN $2 LOCATIONS'],
+      [/^(\d+) mnt \((.+)\)$/, '$1 min ($2)'],
+      [/^dari (\d+)$/, 'of $1'], [/^Lebih cepat (.+)$/, '$1 faster'], [/^(.+) vs awal$/, '$1 vs start'],
+      [/^(.+) poin \((.+)\)$/, '$1 pts ($2)'], [/^Per (.+)$/, 'As of $1'],
+      [/^JAM MULAI (\d+)$/, 'START TIMES $1'], [/^JEJAK (\d+)$/, 'ROUTE MAP $1'], [/^PREDIKSI (.+)$/, 'PREDICTED $1'],
+      [/^Zona (\d)$/, 'Zone $1'], [/^(\d+) JAM$/, '$1 H'],
+      [/^Data Garmin \+ Strava(.*)$/, 'Garmin + Strava data$1'], [/^Data (Garmin|Strava)(.*)$/, '$1 data$2'],
+      [/^ANALISIS · (.+)$/, (m, x) => 'ANALYSIS · ' + x.replace('DATA CONTOH', 'SAMPLE DATA')],
+      [/^(.+) · DATA CONTOH$/, '$1 · SAMPLE DATA'],
+      [/^(.+) \(berjalan\)$/, '$1 (in progress)'],
+      [/^(Sejuk|Hangat|Panas) (.+)$/, (m, t, r) => `${TEMP[t]} ${r}`],
+      [/^(Dini Hari|Pagi|Siang|Sore|Malam) \((.+)\)$/, (m, b, h) => `${BK[b]} (${h})`],
+      [/^Z(\d) · (.+)$/, (m, z, n) => `Z${z} · ${ZN[n] || n}`]
+    ];
+    const cache = new Map();
+    function tr(s) {
+      if (lang !== 'en' || typeof s !== 'string' || !s) return s;
+      let out = cache.get(s);
+      if (out !== undefined) return out;
+      out = D.get(s);
+      if (out === undefined) {
+        out = s;
+        for (const [re, rep] of R) if (re.test(s)) { out = s.replace(re, rep); break; }
+      }
+      if (cache.size > 4000) cache.clear();
+      cache.set(s, out);
+      return out;
+    }
+    const P = CanvasRenderingContext2D.prototype, F = P.fillText, M = P.measureText;
+    P.fillText = function (s, ...r) { return F.call(this, tr(s), ...r); };
+    P.measureText = function (s) { return M.call(this, tr(s)); };
+    const api = {
+      get lang() { return lang; },
+      set(l) { if (l !== 'en' && l !== 'id') return; lang = l; cache.clear(); try { localStorage.setItem('posterLang', l); } catch (e) {} document.dispatchEvent(new Event('langchange')); },
+      loc: () => (lang === 'en' ? 'en-US' : 'id-ID'),
+      tr,
+      L: (id, en) => (lang === 'en' ? en : id),
+      num: (n, d = 1) => n.toLocaleString(lang === 'en' ? 'en-US' : 'id-ID', { minimumFractionDigits: d, maximumFractionDigits: d })
+    };
+    return api;
+  })();
+  </script>
   <script>
   // Halaman tambahan: Satu rute, Kalender, Teknik lari, dan Flyover 3D
   window.extraPages = (() => {
@@ -677,7 +857,7 @@ function text(s,x,y,size,color,o={}){
   g.fillStyle=ink&&color!==ACC?ink:color;g.textAlign=o.align||'left';g.letterSpacing=(o.ls||0)+'px';
   g.fillText(s,x,y);const w=g.measureText(s).width;g.letterSpacing='0px';return w;
 }
-const nf=(n,d=0)=>n.toLocaleString('id-ID',{minimumFractionDigits:d,maximumFractionDigits:d});
+const nf=(n,d=0)=>n.toLocaleString(I18N.loc(),{minimumFractionDigits:d,maximumFractionDigits:d});
 
 function streak(list){ // minggu (Senin–Minggu) berurutan terpanjang yang ada larinya
   let best=0,run=0,prev=null;
@@ -709,7 +889,7 @@ function findings(L,M,y,now){
   const out=[], end=y==='all'||+y===now.getFullYear()?now:new Date(+y,11,31);
   const weeks=weekNo(end)-weekNo(L[0].date)+1, ran=new Set(L.map(a=>weekNo(a.date))).size;
   out.push(`Konsistensi: ${weeks-ran} dari ${weeks} minggu tanpa lari sejak lari pertama di periode ini.`);
-  const best=M.reduce((m,x)=>x.km>m.km?x:m,M[0]), nm=x=>x.d.toLocaleDateString('id-ID',{month:'long',year:'numeric'});
+  const best=M.reduce((m,x)=>x.km>m.km?x:m,M[0]), nm=x=>x.d.toLocaleDateString(I18N.loc(),{month:'long',year:'numeric'});
   out.push(`Bulan tertinggi: ${nm(best)}, ${nf(best.km,1)} km.`);
   const full=M.filter(x=>!x.partial);
   if(full.length>=6){
@@ -725,7 +905,7 @@ function findings(L,M,y,now){
   return out;
 }
 function wrap(str,x,y,max,size,color){
-  size=phiSize(size);g.font=`400 ${size}px Inter, sans-serif`;
+  str=I18N.tr(str);size=phiSize(size);g.font=`400 ${size}px Inter, sans-serif`;
   let line='';
   for(const w of str.split(' ')){
     if(line&&g.measureText(line+' '+w).width>max){text(line,x,y,size,color);y+=size*1.5;line=w}
@@ -757,7 +937,7 @@ function lineChart(title,vals,y,h,fmt,invert,note){
   g.fillStyle=FG;vals.forEach((x,i)=>{if(!Number.isFinite(x))return;g.beginPath();g.arc(px(i),py(x),4,0,7);g.fill()});
 }
 const mmss=s=>{const x=Math.round(s);return `${Math.floor(x/60)}:${String(x%60).padStart(2,'0')}`};
-const short=d=>d.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'});
+const short=d=>d.toLocaleDateString(I18N.loc(),{day:'numeric',month:'short',year:'numeric'});
 
 // rute yang sama = sebagian besar petak ~150 m yang dilalui sama
 function mainRoute(L){
@@ -812,7 +992,7 @@ function calendarCard(L,y,now){
     const x=44+(i%cols)*s+3, top=380+Math.floor(i/cols)*s+3, b=s-6, future=w0+i>cur;
     g.fillStyle=count[i]?ACC:future?'#111113':'#222226';g.globalAlpha=count[i]?.4+.6*km[i]/max:1;g.fillRect(x,top,b,b);g.globalAlpha=1;
     const d=new Date(((w0+i)*7-3)*864e5);
-    text(d.toLocaleDateString('id-ID',{day:'numeric',month:'short',timeZone:'UTC'}),x+7,top+20,cols>7?11:15,count[i]?'#fff':MUT,{w:600});
+    text(d.toLocaleDateString(I18N.loc(),{day:'numeric',month:'short',timeZone:'UTC'}),x+7,top+20,cols>7?11:15,count[i]?'#fff':MUT,{w:600});
     if(count[i])text(nf(km[i],cols>7?0:1)+(cols>7?'':' km'),x+7,top+b-10,cols>7?14:22,'#fff',{w:700});
   }
   wrap('Satu kotak satu minggu, mulai Senin. Makin terang, makin jauh jaraknya. Kotak abu-abu berarti tidak ada lari.',44,420+rows*s+20,992,20,MUT);
@@ -824,7 +1004,7 @@ function formCard(L,y,now){
   const avg=(v,k)=>{const h=v.filter(a=>a[k]&&a.time),t=total(h,'time');return t?h.reduce((s,a)=>s+a[k]*a.time,0)/t:NaN};
   const cad=avg(L,'cad'), stride=avg(L,'stride');
   figures([['CADENCE',Number.isFinite(cad)?nf(cad):'–','spm'],['PANJANG LANGKAH',Number.isFinite(stride)?nf(stride*100):'–','cm'],['LARI TERUKUR',String(L.filter(a=>a.cad).length),'lari'],['PACE',paceTxt(total(L,'time'),total(L,'dist')),'/km']],260);
-  const labels=(top)=>{const every=Math.ceil(M.length/12);M.forEach((m,i)=>{if(i%every===0)text(m.d.toLocaleDateString('id-ID',{month:'short'}),138+i*890/Math.max(1,M.length-1),top,14,MUT,{align:'center'})})};
+  const labels=(top)=>{const every=Math.ceil(M.length/12);M.forEach((m,i)=>{if(i%every===0)text(m.d.toLocaleDateString(I18N.loc(),{month:'short'}),138+i*890/Math.max(1,M.length-1),top,14,MUT,{align:'center'})})};
   lineChart('CADENCE PER BULAN (LANGKAH/MENIT)',M.map(m=>avg(m.v,'cad')),420,240,v=>nf(v),false,'Tidak ada data cadence.');labels(730);
   lineChart('PANJANG LANGKAH PER BULAN (CM)',M.map(m=>avg(m.v,'stride')*100),800,240,v=>nf(v),false,'Tidak ada data panjang langkah.');labels(1110);
   text('WAKTU DI TIAP ZONA DETAK JANTUNG',44,1190,13,MUT,{w:700,ls:2});
@@ -1031,12 +1211,12 @@ function show(sec){
   marks={trail:run>0?trail:null,start:[route.p[0][1],route.p[0][0]],runner:sec>=t2-1&&sec<t4+2.5?pos.ll:null};
 
   const summary=sec<t1+.8||sec>=t4+1;
-  if(summary)hud={cols:[['Pace Rata2',a.dist&&a.time?mmss(a.time/a.dist*1000):'–','/km'],['Elevasi',String(Math.round(a.asc||0)),'m'],['Total Jarak',comma((a.dist||len)/1000),'km']]};
+  if(summary)hud={cols:[['Pace Rata-rata',a.dist&&a.time?mmss(a.time/a.dist*1000):'–','/km'],['Total tanjakan',String(Math.round(a.asc||0)),'m'],['Total Jarak',comma((a.dist||len)/1000),'km']]};
   else if(sec-hudAt>.25||sec<hudAt||hud.sum){
     hudAt=sec;
     const s=at(d-60),e=at(d+60),span=Math.min(len,d+60)-Math.max(0,d-60),secs=e.time-s.time;
     const pace=span>5&&secs>0?secs/span*1000:NaN;
-    hud={cols:[['Pace',pace<1500?mmss(pace):'–','/km'],['Elevasi',Number.isFinite(pos.ele)?String(Math.round(pos.ele)):'–','m'],
+    hud={cols:[['Pace',pace<1500?mmss(pace):'–','/km'],['Ketinggian',Number.isFinite(pos.ele)?String(Math.round(pos.ele)):'–','m'],
       ['Jarak',comma((run>0?offset+d:0)*((a.dist||full)/full)/1000),'km']]};
   }
   hud.sum=summary;
@@ -1051,7 +1231,7 @@ function show(sec){
 }
 const mmss=s=>{const x=Math.round(s);return `${Math.floor(x/60)}:${String(x%60).padStart(2,'0')}`};
 const clock=x=>x<3600?mmss(x):`${Math.floor(x/3600)}:${String(Math.floor(x/60)%60).padStart(2,'0')}:${String(Math.floor(x%60)).padStart(2,'0')}`;
-const comma=n=>n.toFixed(1).replace('.',',');
+const comma=n=>I18N.num(n,1);
 
 function choose(){
   stop();
@@ -1069,7 +1249,7 @@ function choose(){
     const r=whole[hi]>whole[lo]?clamp((x-whole[lo])/(whole[hi]-whole[lo])):0;return T[lo]+(T[hi]-T[lo])*r};
   route.splits=[];if(route.timed)for(let n=1;n*1000<=(a.dist||route.full);n++)route.splits.push(route.timeAt(n*1000/route.scale)-route.timeAt((n-1)*1000/route.scale));
   const start=q[0][2], when=Number.isFinite(start)?new Date(start*1000):a.date;
-  route.when=when&&!isNaN(when)?when.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' · '+when.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):''}
+  const wd=when&&!isNaN(when)?when:null;Object.defineProperty(route,'when',{configurable:true,get:()=>wd?wd.toLocaleDateString(I18N.loc(),{weekday:'long',day:'numeric',month:'long',year:'numeric'})+(route.a.noTime?'':' · '+wd.toLocaleTimeString(I18N.loc(),{hour:'2-digit',minute:'2-digit',hour12:false})):''})}
   route.top=overview();
   placesReady=worker?Promise.resolve():loadPlaces(p);
   last=0;$('seek').value=0;show(0);
@@ -1144,6 +1324,7 @@ map.on('render',()=>{
 });
 
 $('fwho').oninput=()=>{$('fwho').dataset.typed=1;if(route)map.triggerRepaint()};
+document.addEventListener('langchange',()=>{if(route){hudAt=-1;show($('seek').value/1000*+$('dur').value)}});
 for(const id of ['oTime','oSplit','oDate'])$(id).onchange=()=>{if(route){hudAt=-1;show($('seek').value/1000*+$('dur').value)}};
 function stop(){
   cancelAnimationFrame(raf);raf=0;job++;$('play').textContent='Putar';
@@ -1228,7 +1409,7 @@ $('shape').onchange=()=>{
           if (seen === activities) return;
           seen = activities; stop(); route = null;
           list = activities.filter(a => a.pts.length > 1).reverse();
-          $('pick').replaceChildren(...list.map((a, i) => new Option(`${a.date.toLocaleDateString('id-ID')} · ${(a.dist / 1000).toFixed(1)} km · ${a.name || (isDemoData ? 'Data contoh' : 'Lari')}`, i)));
+          $('pick').replaceChildren(...list.map((a, i) => new Option(`${a.date.toLocaleDateString("id-ID")} · ${(a.dist / 1000).toLocaleString("id-ID",{minimumFractionDigits:1,maximumFractionDigits:1})} km · ${a.name || (isDemoData ? 'Data contoh' : 'Lari')}`, i)));
           $('pick').disabled = !list.length;
           $('play').disabled = $('rec').disabled = $('seek').disabled = true;
           if (list.length) choose(); else $('fstatus').textContent = 'Tidak ada lari ber-GPS pada data ini.';
@@ -1244,6 +1425,373 @@ $('shape').onchange=()=>{
     }
     return { card, fly: flyPage };
   })();
+  </script>
+  <script>
+window.trackPage = (() => {
+  const $ = id => document.getElementById(id);
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  let list = [], seen = null, run = null, vid = null, raf = 0, playing = false, clock0 = 0, tNow = 0, job = 0, busy = false;
+  const say = s => { $('tStatus').textContent = s; };
+  const save = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+  const dur = () => vid ? vid.dur : +$('tDur').value;
+  const outSize = () => vid ? [vid.w, vid.h] : $('tShape').value.split('x').map(Number);
+  const opts = () => ({
+    D: dur(), drawS: +$('tDraw').value, tr: $('tTR').value.trim(), bl: $('tBL').value.trim(),
+    s1: $('tS1').value.trim(), s2: $('tS2').value.trim(), f1: $('tF1').value.trim(), f2: $('tF2').value.trim(),
+    stats: $('tStats').checked, flag: $('tFlag').checked, live: $('tLive').checked
+  });
+
+  // ---------- data rute ----------
+  function prepRoute() {
+    run = null;
+    const a = list[+$('tPick').value];
+    if (!a) return;
+    const p = trimRouteEndpoints(a.pts, +$('tTrim').value);
+    if (p.length < 2) { say('Rute ini terlalu pendek atau seluruhnya tersembunyi. Kurangi pemotongan awal dan akhir.'); return; }
+    const c = [0];
+    for (let i = 1; i < p.length; i++) c.push(c[i - 1] + haversineDistance(p[i - 1], p[i]));
+    const k = Math.cos(p[0][0] * Math.PI / 180);
+    // waktu bergerak sepanjang lari penuh (jeda tidak dihitung), diskalakan ke waktu resmi aktivitas
+    const q = a.pts, whole = [0], clk = [0];
+    for (let i = 1; i < q.length; i++) {
+      const dd = haversineDistance(q[i - 1], q[i]), dt = q[i][2] - q[i - 1][2];
+      whole.push(whole[i - 1] + dd); clk.push(clk[i - 1] + (dt > 0 && !(dt > 10 && dd / dt < 1) ? dt : 0));
+    }
+    const wt = whole[whole.length - 1], ct = clk[clk.length - 1], sc = ct > 0 && a.time > 0 ? a.time / ct : 1;
+    const timeAt = f => {
+      if (!(ct > 0)) return (a.time || 0) * f;
+      const x = f * wt; let lo = 0, hi = whole.length - 1;
+      while (hi - lo > 1) { const mid = (lo + hi) >> 1; whole[mid] <= x ? lo = mid : hi = mid; }
+      const r = whole[hi] > whole[lo] ? clamp((x - whole[lo]) / (whole[hi] - whole[lo])) : 0;
+      return (clk[lo] + (clk[hi] - clk[lo]) * r) * sc;
+    };
+    run = { a, xy: p.map(q => [q[1] * k, -q[0]]), c, total: c[c.length - 1], fit: null, timeAt };
+  }
+  function fitRoute(W, H, box) {
+    const key = W + 'x' + H;
+    if (run.fit && run.fit.key === key) return run.fit.pts;
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const [x, y] of run.xy) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    const sc = Math.min(box.w / Math.max(x1 - x0, 1e-9), box.h / Math.max(y1 - y0, 1e-9));
+    const ox = box.x + (box.w - (x1 - x0) * sc) / 2, oy = box.y + (box.h - (y1 - y0) * sc) / 2;
+    const pts = run.xy.map(([x, y]) => [ox + (x - x0) * sc, oy + (y - y0) * sc]);
+    run.fit = { key, pts };
+    return pts;
+  }
+
+  // ---------- gambar lapisan (dipakai pratinjau dan semua unduhan) ----------
+  function layout(W, H) {
+    const S = Math.min(W, H * 1.25), b = S * .0185, m = S * .051;
+    const portrait = H > W * 1.1;
+    const box = portrait ? { x: W * .1, y: H * .3, w: W * .8, h: H * .36 } : { x: W * .52, y: H * .3, w: W * .43, h: H * .44 };
+    // skala huruf golden ratio: 1, 1,272, 1,618, 2,058 x b
+    return { S, b, m, box, f: { s: b, m: b * 1.272, c: b * 1.618, v: b * 2.058 } };
+  }
+  const mmss = x => { x = Math.round(x); return `${Math.floor(x / 60)}:${String(x % 60).padStart(2, '0')}`; };
+  const timeTxt = s => { s = Math.round(s); const h = Math.floor(s / 3600), mi = Math.floor(s / 60) % 60, en = I18N.lang === 'en'; return h ? (en ? `${h}h ${mi}min` : `${h} j ${mi} mnt`) : (en ? `${mi}min ${s % 60}s` : `${mi} mnt ${s % 60} dtk`); };
+
+  function drawLayer(g, W, H, t, o) {
+    if (!run) return;
+    const { S, b, m, box, f } = layout(W, H);
+    const t0 = .3, t1 = Math.max(t0 + 1, Math.min(t0 + o.drawS, o.D * .85));
+    const p = ease(clamp((t - t0) / (t1 - t0)));
+    const pts = fitRoute(W, H, box), target = p * run.total;
+    const font = (w, px) => `${w} ${px}px Inter, system-ui, sans-serif`;
+    g.save();
+    g.lineCap = g.lineJoin = 'round';
+    g.fillStyle = g.strokeStyle = '#fff';
+    g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = b * .5;
+
+    // garis rute yang tergambar bertahap
+    if (p > 0) {
+      let lo = 0, hi = run.c.length - 1;
+      while (hi - lo > 1) { const mid = (lo + hi) >> 1; run.c[mid] <= target ? lo = mid : hi = mid; }
+      g.lineWidth = Math.max(2, S * .0052);
+      g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i <= lo; i++) g.lineTo(pts[i][0], pts[i][1]);
+      const seg = run.c[hi] - run.c[lo], r = seg > 0 ? clamp((target - run.c[lo]) / seg) : 0;
+      if (hi > lo && p < 1) g.lineTo(pts[lo][0] + (pts[hi][0] - pts[lo][0]) * r, pts[lo][1] + (pts[hi][1] - pts[lo][1]) * r);
+      else if (p >= 1) g.lineTo(pts[pts.length - 1][0], pts[pts.length - 1][1]);
+      g.stroke();
+    }
+
+    // penanda awal dan akhir dengan garis keterangan
+    const callout = (pt, dy, title, sub, alpha, flag) => {
+      if (alpha <= 0 || (!title && !sub && !flag)) return;
+      const [x, y] = pt;
+      g.globalAlpha = alpha;
+      g.lineWidth = Math.max(1, S * .0016);
+      g.setLineDash([b * .22, b * .18]); g.beginPath(); g.arc(x, y, b * .85, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
+      g.beginPath(); g.arc(x, y, b * .28, 0, Math.PI * 2); g.fill();
+      g.font = font(500, f.s); const w1 = g.measureText(title).width;
+      g.font = font(400, f.s * .72); const w2 = g.measureText(sub).width;
+      const need = Math.max(w1, w2) + b * 4.2 + b * .6;
+      const fitR = x + need <= W - m, fitL = x - need >= m, dx = x > W / 2 ? (fitL ? -1 : 1) : (fitR ? 1 : -1);
+      const x2 = x + dx * b * 2.4, y2 = y + dy * b * 2.4, x3 = x2 + dx * b * 2.4;
+      g.beginPath(); g.moveTo(x + dx * b * .62, y + dy * b * .62); g.lineTo(x2, y2); g.lineTo(x3, y2); g.stroke();
+      g.textAlign = dx > 0 ? 'left' : 'right';
+      try { g.letterSpacing = (f.s * .06) + 'px'; } catch {}
+      g.font = font(500, f.s); if (title) g.fillText(title, x3 + dx * b * .5, y2 + f.s * .38);
+      g.font = font(400, f.s * .72); if (sub) g.fillText(sub, x3 + dx * b * .5, y2 + f.s * 1.55);
+      try { g.letterSpacing = '0px'; } catch {}
+      if (flag) {
+        const q = b * .5, fx = x - dx * b * 2.7 - 1.5 * q, fy = y - q;
+        for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) if ((i + j) % 2 === 0) g.fillRect(fx + i * q, fy + j * q, q, q);
+      }
+      g.globalAlpha = 1;
+    };
+    callout(pts[0], -1, o.s1, o.s2, ease(clamp((t - .1) / .5)), false);
+    callout(pts[pts.length - 1], 1, o.f1, o.f2, ease(clamp((t - (t1 - .4)) / .6)), o.flag);
+
+    // teks bebas di pojok
+    g.shadowBlur = b * .6; g.textAlign = 'right';
+    if (o.tr) { g.globalAlpha = ease(clamp((t - .2) / .5)); g.font = font(300, f.c); g.fillText(o.tr, W - m, m + f.c * .8, W - 2 * m); }
+
+    // bar statistik: jarak berjalan, pace dan waktu rata-rata
+    const yv = H - m, yl = yv - f.v - f.s * .9, yline = yl - f.s * 2.2;
+    if (o.bl) { g.globalAlpha = ease(clamp((t - .2) / .5)); g.textAlign = 'left'; g.font = font(300, f.c); g.fillText(o.bl, m, yline - f.c * .9, W - 2 * m); }
+    if (o.stats) {
+      g.globalAlpha = ease(clamp(t / .5));
+      g.lineWidth = Math.max(1, S * .0014); g.globalAlpha *= .75;
+      g.beginPath(); g.moveTo(m, yline); g.lineTo(W - m, yline); g.stroke();
+      g.globalAlpha = ease(clamp(t / .5)); g.textAlign = 'center';
+      const a = run.a, km = (a.dist || run.total) / 1000 * p, cx = i => m + (W - 2 * m) * (2 * i + 1) / 6;
+      const tt = o.live ? run.timeAt(p) : a.time;
+      const pace = !a.time ? '–' : o.live ? (km >= .05 && tt > 0 ? `${mmss(tt / km)} /km` : '–') : (a.dist ? `${mmss(a.time / a.dist * 1000)} /km` : '–');
+      const cols = [['JARAK', `${I18N.num(km, 2)} km`], ['PACE', pace], ['WAKTU', a.time ? timeTxt(tt) : '–']];
+      cols.forEach(([lab, v], i) => {
+        try { g.letterSpacing = (f.s * .12) + 'px'; } catch {}
+        g.font = font(400, f.s * .85); g.fillText(lab, cx(i), yl);
+        try { g.letterSpacing = '0px'; } catch {}
+        g.font = font(300, f.v); g.fillText(v, cx(i), yv);
+      });
+    }
+    g.restore();
+  }
+
+  // ---------- pratinjau ----------
+  const pv = () => $('tCanvas');
+  function setPreviewSize() {
+    const [W, H] = outSize(), sc = Math.min(1, 960 / Math.max(W, H));
+    pv().width = Math.round(W * sc); pv().height = Math.round(H * sc);
+    pv().style.width = `min(100%, ${Math.round(Math.min(800, 720 * W / H))}px)`;
+    pv().style.height = 'auto';
+  }
+  function paintBackground(g, W, H) {
+    if (vid) { try { g.drawImage(vid.el, 0, 0, W, H); } catch {} return; }
+    const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#15181d'); bg.addColorStop(1, '#07080a');
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  }
+  function paint(t) {
+    tNow = t;
+    const c = pv(), g = c.getContext('2d');
+    g.clearRect(0, 0, c.width, c.height);
+    paintBackground(g, c.width, c.height);
+    drawLayer(g, c.width, c.height, t, opts());
+    $('tSeek').value = clamp(t / dur()) * 1000;
+  }
+  function stopPlay() { playing = false; cancelAnimationFrame(raf); if (vid) vid.el.pause(); $('tPlay').textContent = 'Putar pratinjau'; }
+  function startPlay() {
+    if (!run) return;
+    if (tNow >= dur() - .05) tNow = 0;
+    playing = true; $('tPlay').textContent = 'Berhenti';
+    const base = performance.now() - tNow * 1000;
+    if (vid) { vid.el.currentTime = tNow; vid.el.muted = true; vid.el.play().catch(() => {}); }
+    const loop = () => {
+      if (!playing) return;
+      const t = vid ? vid.el.currentTime : (performance.now() - base) / 1000;
+      if (t >= dur() - .02) { paint(dur()); stopPlay(); return; }
+      paint(t); raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+  }
+  function seekVideo(t) {
+    return new Promise(ok => {
+      const v = vid.el; let done = false;
+      const fin = () => { if (done) return; done = true; v.removeEventListener('seeked', fin); ok(); };
+      v.addEventListener('seeked', fin); setTimeout(fin, 2500);
+      v.currentTime = Math.min(t, Math.max(0, v.duration - .001));
+    });
+  }
+  async function goTo(t) {
+    stopPlay();
+    if (vid) await seekVideo(t);
+    paint(t);
+  }
+
+  // ---------- video sumber ----------
+  async function loadVideo(file) {
+    stopPlay();
+    if (vid) { URL.revokeObjectURL(vid.url); vid = null; }
+    $('tShape').disabled = $('tDur').disabled = !!file;
+    if (!file) { setPreviewSize(); paint(0); return; }
+    say('Membaca video…');
+    const el = document.createElement('video');
+    el.muted = true; el.playsInline = true; el.preload = 'auto';
+    const url = URL.createObjectURL(file); el.src = url;
+    try {
+      await new Promise((ok, bad) => { el.onloadedmetadata = ok; el.onerror = () => bad(new Error('format video tidak bisa dibaca browser ini')); setTimeout(() => bad(new Error('video terlalu lama dibuka')), 20000); });
+      await new Promise(ok => { el.onloadeddata = ok; setTimeout(ok, 5000); });
+    } catch (e) { URL.revokeObjectURL(url); $('tVideo').value = ''; $('tShape').disabled = $('tDur').disabled = false; say('Video gagal dibuka: ' + e.message); return; }
+    const sc = Math.min(1, 1920 / Math.max(el.videoWidth, el.videoHeight));
+    vid = { el, url, file, dur: el.duration, w: Math.round(el.videoWidth * sc / 2) * 2, h: Math.round(el.videoHeight * sc / 2) * 2 };
+    setPreviewSize(); await goTo(0);
+    say(`Video dibaca: ${vid.w}×${vid.h}, ${vid.dur.toFixed(1)} detik.` + (vid.dur > 120 ? ' Video panjang, pembuatan MP4 akan lama.' : ''));
+  }
+
+  // ---------- unduhan ----------
+  function setBusy(on, which) {
+    busy = on;
+    $('tRecMp4').textContent = on && which === 'mp4' ? 'Batalkan' : 'Gabungkan dengan video, unduh MP4';
+    $('tRecAlpha').textContent = on && which === 'alpha' ? 'Batalkan' : 'Unduh overlay transparan (WebM)';
+    $('tPlay').disabled = $('tSeek').disabled = on;
+    $('tRecMp4').disabled = on && which !== 'mp4'; $('tRecAlpha').disabled = on && which !== 'alpha';
+  }
+  async function pickCodec(w, h, fps) {
+    if (!window.VideoEncoder || !window.Mp4Muxer) return null;
+    for (const [codec, mux] of [['avc1.64002a', 'avc'], ['avc1.4d002a', 'avc'], ['vp09.00.41.08', 'vp9']]) {
+      const config = { codec, width: w, height: h, bitrate: fps > 30 ? 16e6 : 10e6, framerate: fps };
+      if ((await VideoEncoder.isConfigSupported(config)).supported) return { config, mux };
+    }
+    return null;
+  }
+  async function prepareAudio(D) {
+    if (!vid || !window.AudioEncoder || !window.AudioData) return null;
+    if (vid.file.size > 200e6) return { note: 'Video lebih dari 200 MB, suara tidak diikutkan.' };
+    let buf;
+    try {
+      const ac = new (window.AudioContext || window.webkitAudioContext)();
+      buf = await ac.decodeAudioData(await vid.file.arrayBuffer()); ac.close();
+    } catch { return { note: 'Video ini tidak punya suara yang bisa dibaca, hasilnya tanpa suara.' }; }
+    const ch = Math.min(2, buf.numberOfChannels), sr = buf.sampleRate;
+    for (const [codec, mux] of [['mp4a.40.2', 'aac'], ['opus', 'opus']]) {
+      const cfg = { codec, sampleRate: sr, numberOfChannels: ch, bitrate: 128000 };
+      try { if ((await AudioEncoder.isConfigSupported(cfg)).supported) return { buf, ch, sr, cfg, mux, note: mux === 'opus' ? 'Suara memakai Opus karena AAC tidak tersedia; sebagian editor tidak membacanya.' : '' }; } catch {}
+    }
+    return { note: 'Browser ini tidak bisa menyandikan suara, hasilnya tanpa suara.' };
+  }
+  async function exportMp4() {
+    if (!run) return;
+    const id = ++job, o = opts(), D = o.D, FPS = +$('tFps').value, [W, H] = outSize();
+    setBusy(true, 'mp4'); stopPlay();
+    let encoder, aenc;
+    try {
+      const pick = await pickCodec(W, H, FPS);
+      if (!pick) { say('Browser ini tidak mendukung pembuatan video frame demi frame. Pakai Chrome atau Edge terbaru.'); return; }
+      const audio = await prepareAudio(D);
+      const mux = new Mp4Muxer.Muxer({
+        target: new Mp4Muxer.ArrayBufferTarget(), fastStart: 'in-memory',
+        video: { codec: pick.mux, width: W, height: H },
+        ...(audio && audio.buf ? { audio: { codec: audio.mux, numberOfChannels: audio.ch, sampleRate: audio.sr } } : {})
+      });
+      let failed = null;
+      encoder = new VideoEncoder({ output: (c, m) => mux.addVideoChunk(c, m), error: e => failed = e });
+      encoder.configure(pick.config);
+      if (audio && audio.buf) {
+        aenc = new AudioEncoder({ output: (c, m) => mux.addAudioChunk(c, m), error: e => failed = e });
+        aenc.configure(audio.cfg);
+        const { buf, ch, sr } = audio, total = Math.min(buf.length, Math.round(D * sr)), step = 4096;
+        for (let s = 0; s < total; s += step) {
+          const n = Math.min(step, total - s), data = new Float32Array(n * ch);
+          for (let k = 0; k < ch; k++) data.set(buf.getChannelData(k).subarray(s, s + n), k * n);
+          const ad = new AudioData({ format: 'f32-planar', sampleRate: sr, numberOfFrames: n, numberOfChannels: ch, timestamp: Math.round(s / sr * 1e6), data });
+          aenc.encode(ad); ad.close();
+        }
+        await aenc.flush();
+      }
+      const out = document.createElement('canvas'); out.width = W; out.height = H;
+      const g = out.getContext('2d'), frames = Math.round(D * FPS), t00 = performance.now();
+      for (let i = 0; i < frames; i++) {
+        if (job !== id) return;
+        if (failed) throw failed;
+        const t = i / FPS;
+        if (vid) await seekVideo(t);
+        g.clearRect(0, 0, W, H); paintBackground(g, W, H); drawLayer(g, W, H, t, o);
+        const fr = new VideoFrame(out, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
+        encoder.encode(fr, { keyFrame: i % (FPS * 2) === 0 }); fr.close();
+        while (encoder.encodeQueueSize > 4) await new Promise(ok => setTimeout(ok, 10));
+        if (i % 15 === 14) {
+          const left = (performance.now() - t00) / (i + 1) * (frames - i - 1) / 6e4;
+          $('tSeek').value = i / frames * 1000;
+          say(`Membuat video ${Math.round(i / frames * 100)}%, sisa sekitar ${Math.max(1, Math.ceil(left))} menit. Biarkan tab ini tetap terlihat.`);
+        }
+      }
+      await encoder.flush(); mux.finalize();
+      save(new Blob([mux.target.buffer], { type: 'video/mp4' }), 'overlay-rute.mp4');
+      say('Video diunduh.' + (audio && audio.note ? ' ' + audio.note : '') + (vid && !audio ? ' Hasil tanpa suara: browser ini tidak mendukung penyandian suara.' : ''));
+    } catch (e) { say('Gagal membuat video: ' + e.message); }
+    finally {
+      for (const x of [encoder, aenc]) if (x && x.state !== 'closed') try { x.close(); } catch {}
+      setBusy(false); paint(0); if (vid) seekVideo(0);
+    }
+  }
+  async function exportAlpha() {
+    if (!run) return;
+    const mime = 'video/webm;codecs=vp9';
+    if (!window.MediaRecorder || !MediaRecorder.isTypeSupported(mime)) { say('Browser ini tidak bisa merekam WebM dengan latar transparan. Pakai Chrome atau Edge.'); return; }
+    const id = ++job, o = opts(), D = o.D, FPS = +$('tFps').value, [W, H] = outSize();
+    setBusy(true, 'alpha'); stopPlay();
+    try {
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      const g = c.getContext('2d', { alpha: true });
+      const rec = new MediaRecorder(c.captureStream(FPS), { mimeType: mime, videoBitsPerSecond: Math.min(16e6, Math.round(W * H * FPS * .12)) });
+      const chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+      const stopped = new Promise(ok => rec.onstop = ok);
+      g.clearRect(0, 0, W, H); drawLayer(g, W, H, 0, o);
+      rec.start(250);
+      const t00 = performance.now(); let cancelled = false;
+      await new Promise(ok => {
+        const tick = () => {
+          if (job !== id) { cancelled = true; return ok(); }
+          const t = (performance.now() - t00) / 1000;
+          g.clearRect(0, 0, W, H); drawLayer(g, W, H, Math.min(t, D), o);
+          $('tSeek').value = clamp(t / D) * 1000;
+          say(`Merekam overlay ${Math.round(clamp(t / D) * 100)}%. Rekaman berjalan sebesar durasi video, biarkan tab ini tetap terlihat.`);
+          if (t >= D + .25) return ok();
+          setTimeout(tick, 1000 / FPS);
+        };
+        tick();
+      });
+      rec.stop(); await stopped;
+      if (cancelled) { say('Dibatalkan.'); return; }
+      save(new Blob(chunks, { type: 'video/webm' }), 'overlay-rute-transparan.webm');
+      say('Overlay transparan diunduh (WebM VP9 dengan alfa). Tidak semua editor membaca alfa WebM; jika editor Anda tidak bisa, gunakan MP4.');
+    } catch (e) { say('Gagal merekam: ' + e.message); }
+    finally { setBusy(false); paint(0); }
+  }
+
+  // ---------- pemasangan ----------
+  const redraw = () => { if (!busy) { prepRoute(); setPreviewSize(); if (run) goTo(Math.min(tNow, dur())); } };
+  function init() {
+    $('tPick').onchange = $('tTrim').onchange = redraw;
+    $('tShape').onchange = $('tDur').onchange = () => { setPreviewSize(); paint(Math.min(tNow, dur())); };
+    $('tDraw').onchange = () => paint(tNow);
+    for (const id of ['tTR', 'tBL', 'tS1', 'tS2', 'tF1', 'tF2']) $(id).oninput = () => { if (!playing && !busy) paint(tNow); };
+    for (const id of ['tStats', 'tFlag', 'tLive']) $(id).onchange = () => { if (!playing && !busy) paint(tNow); };
+    $('tVideo').onchange = () => loadVideo($('tVideo').files[0] || null);
+    $('tPlay').onclick = () => playing ? stopPlay() : startPlay();
+    $('tSeek').oninput = () => { if (run) goTo($('tSeek').value / 1000 * dur()); };
+    $('tRecMp4').onclick = () => busy ? (job++, say('Dibatalkan.')) : exportMp4();
+    $('tRecAlpha').onclick = () => busy ? (job++) : exportAlpha();
+    document.addEventListener('langchange', () => { if (ready) redraw(); });
+  }
+  let ready = false;
+  function show(on) {
+    if (!on) { stopPlay(); return; }
+    if (!ready) { init(); ready = true; }
+    if (seen === activities) return;
+    seen = activities; stopPlay();
+    list = activities.filter(a => a.pts.length > 1).reverse();
+    $('tPick').replaceChildren(...list.map((a, i) => new Option(`${a.date.toLocaleDateString("id-ID")} · ${(a.dist / 1000).toLocaleString("id-ID",{minimumFractionDigits:1,maximumFractionDigits:1})} km · ${a.name || (isDemoData ? 'Data contoh' : 'Lari')}`, i)));
+    $('tPick').disabled = !list.length;
+    for (const id of ['tPlay', 'tSeek', 'tRecMp4', 'tRecAlpha']) $(id).disabled = !list.length;
+    if (!list.length) { say('Tidak ada lari ber-GPS pada data ini.'); return; }
+    prepRoute(); setPreviewSize(); tNow = 0; paint(0);
+    say('Pilih lari, tambahkan video Anda bila ada, lalu putar pratinjau.');
+  }
+  return { show };
+})();
   </script>
   <script>
     'use strict';
@@ -1424,9 +1972,24 @@ $('shape').onchange=()=>{
       return 12742000 * Math.asin(Math.sqrt(Math.min(1, h)));
     }
 
+    function prDateText(str) {
+      if (!str) return '';
+      const fmt = d => d.toLocaleDateString(I18N.loc(), { day: 'numeric', month: 'short', year: 'numeric' });
+      let m = /^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d))?/.exec(str), d = null;
+      if (m) { if (!m[4]) return fmt(new Date(+m[1], m[2] - 1, +m[3])); d = new Date(Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5])); }
+      else if ((m = /(\w{3}) (\d{1,2}) (\d\d):(\d\d):\d\d (?:GMT|UTC) (\d{4})/.exec(str))) d = new Date(`${m[2]} ${m[1]} ${m[5]} ${m[3]}:${m[4]}:00 GMT`);
+      else if (/^\d{10,13}$/.test(str)) d = new Date(str.length === 10 ? +str * 1000 : +str);
+      else d = new Date(str);
+      return d && !isNaN(d) ? fmt(d) : '';
+    }
+    function prValueText(pr) {
+      if (pr.kind === 'dist') return `${formatNumber(pr.value / 1000, 2)} km`;
+      if (pr.kind === 'ele') return `${formatNumber(pr.value, 0)} m`;
+      return pr.formatted;
+    }
     function formatNumber(num, decimals = 0) {
       if (!Number.isFinite(num)) return '–';
-      return num.toLocaleString('id-ID', {
+      return num.toLocaleString(I18N.loc(), {
         minimumFractionDigits: decimals,
         maximumFractionDigits: decimals
       });
@@ -1633,13 +2196,20 @@ $('shape').onchange=()=>{
         ? (getAll(doc, 'Activity')[0]?.getAttribute('Sport') || '')
         : (trkNode ? getOneText(trkNode, 'type') : '');
       const activityName = trkNode ? getOneText(trkNode, 'name') : '';
-      const firstTimestamp = points.find(pt => Number.isFinite(pt[2]))?.[2];
+      let firstTimestamp = points.find(pt => Number.isFinite(pt[2]))?.[2];
+      let noTime = false;
+      if (!firstTimestamp && !isTcx) {
+        const md = getAll(doc, 'metadata')[0];
+        const mt = md ? Date.parse(getOneText(md, 'time')) : NaN;
+        if (Number.isFinite(mt)) { firstTimestamp = mt / 1000; noTime = true; }
+      }
       const metrics = computeMetricsFromPoints(points);
 
       return {
         ...metrics,
         pts: points,
         date: firstTimestamp ? new Date(firstTimestamp * 1000) : null,
+        noTime,
         name: activityName,
         isRun: !sportType || /run|lari|^9$/i.test(sportType)
       };
@@ -1991,7 +2561,7 @@ $('shape').onchange=()=>{
               'Best 5km Run': { label: '5 km', kind: 'time' },
               'Best 10km Run': { label: '10 km', kind: 'time' },
               'Farthest Run': { label: 'Terjauh', kind: 'dist' },
-              'Max Elevation Gain': { label: 'Elevasi Maks', kind: 'ele' }
+              'Max Elevation Gain': { label: 'Tanjakan Maks', kind: 'ele' }
             };
             for (const r of recs) {
               if (!r.current || !labelMap[r.personalRecordType]) continue;
@@ -2004,6 +2574,7 @@ $('shape').onchange=()=>{
                 label: info.label,
                 value: Number(r.value),
                 dateStr: r.prStartTimeGMT || '',
+                kind: info.kind,
                 formatted
               });
             }
@@ -2433,7 +3004,7 @@ $('shape').onchange=()=>{
         { type: 'Best 1km Run', label: '1 km', value: 238, dateStr: '2026-05-01', formatted: '3:58' },
         { type: 'Best 5km Run', label: '5 km', value: 1315, dateStr: '2026-05-01', formatted: '21:55' },
         { type: 'Best 10km Run', label: '10 km', value: 2890, dateStr: '2026-05-02', formatted: '48:10' },
-        { type: 'Farthest Run', label: 'Terjauh', value: 21100, dateStr: '2026-05-15', formatted: '21,10 km' }
+        { type: 'Farthest Run', label: 'Terjauh', value: 21100, dateStr: '2026-05-15', kind: 'dist', formatted: '21,10 km' }
       ];
       demoExtra.fitnessAge = {
         chronoAge: 29,
@@ -2583,7 +3154,7 @@ $('shape').onchange=()=>{
       drawCanvasText(ctx, String(count), rightEdge, 208, 76, accent, { w: 800, head: true, align: 'right' }, inkOverride);
 
       if (count > 0) {
-        const fmtDate = d => d.toLocaleDateString('id-ID', {
+        const fmtDate = d => d.toLocaleDateString(I18N.loc(), {
           day: 'numeric',
           month: 'short',
           ...(isAllYears && { year: 'numeric' })
@@ -2731,10 +3302,10 @@ $('shape').onchange=()=>{
       };
 
       drawStatBlock('TOTAL JARAK', 44 + 0 * colStep, [[formatNumber(sumMetric('dist') / 1000, 1), 'km']]);
-      drawStatBlock('WAKTU LARI', 44 + 1 * colStep, [
+      drawStatBlock('WAKTU LARI', 44 + 1 * colStep, totalMins > 0 ? [
         [formatNumber(Math.floor(totalMins / 60)), 'jam'],
         [String(totalMins % 60), 'mnt']
-      ]);
+      ] : [['–', '']]);
       drawStatBlock('ELEVASI NAIK', 44 + 2 * colStep, [[formatNumber(sumMetric('asc')), 'm']]);
       drawStatBlock('RACE', 44 + 3 * colStep, [[String(list.filter(a => a.race).length), 'event']]);
 
@@ -2962,8 +3533,8 @@ $('shape').onchange=()=>{
       const ringSpecs = [
         { dist: 5, label: '5 km' },
         { dist: 10, label: '10' },
-        { dist: 21.1, label: '21,1' },
-        { dist: 42.2, label: '42,2' }
+        { dist: 21.1, label: formatNumber(21.1, 1) },
+        { dist: 42.2, label: formatNumber(42.2, 1) }
       ];
 
       ringSpecs.forEach(ring => {
@@ -3090,11 +3661,11 @@ $('shape').onchange=()=>{
       };
 
       if (stats.earliestAm) {
-        const dtStr = stats.earliestAm.localDt.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+        const dtStr = stats.earliestAm.localDt.toLocaleDateString(I18N.loc(), { day: 'numeric', month: 'short' });
         drawRadarCallout(stats.earliestAm, `paling pagi · ${dtStr}`);
       }
       if (stats.latestPm) {
-        const dtStr = stats.latestPm.localDt.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+        const dtStr = stats.latestPm.localDt.toLocaleDateString(I18N.loc(), { day: 'numeric', month: 'short' });
         drawRadarCallout(stats.latestPm, `paling malam · ${dtStr}`);
       }
       if (stats.longestOverall && stats.longestOverall.act !== stats.earliestAm?.act) {
@@ -3142,7 +3713,7 @@ $('shape').onchange=()=>{
       const srcName = isDemoData ? 'Data Contoh' : `Data ${[...extraData.sources].join(' + ')}`;
       let rangeSuffix = '';
       if (chrono.length > 0) {
-        const fmtD = d => d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+        const fmtD = d => d.toLocaleDateString(I18N.loc(), { day: 'numeric', month: 'short' });
         const lastYr = chrono[chrono.length - 1].date.getFullYear();
         rangeSuffix = ` · ${fmtD(chrono[0].date)} – ${fmtD(chrono[chrono.length - 1].date)} ${lastYr}`;
       }
@@ -3665,7 +4236,7 @@ $('shape').onchange=()=>{
       ctx.fillRect(rightColX, metaTopY, colW, 1);
 
       const farText = cityStats.longestRun
-        ? `${formatNumber((cityStats.longestRun.dist || 0) / 1000, 2)} km · ${cityStats.longestRun.date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}`
+        ? `${formatNumber((cityStats.longestRun.dist || 0) / 1000, 2)} km · ${cityStats.longestRun.date.toLocaleDateString(I18N.loc(), { day: 'numeric', month: 'short' })}`
         : '–';
       drawCanvasText(ctx, 'Terjauh', rightColX, metaTopY + 34, 16, COLORS.muted);
       drawCanvasText(ctx, farText, rightColX + colW, metaTopY + 34, 16, COLORS.fg, { w: 700, align: 'right' });
@@ -3885,7 +4456,7 @@ $('shape').onchange=()=>{
       );
 
       const peakMonth = months.reduce((best, m) => (m.km > best.km ? m : best), months[0]);
-      const monthFormatter = d => d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+      const monthFormatter = d => d.toLocaleDateString(I18N.loc(), { month: 'long', year: 'numeric' });
       insights.push(`• Volume tertinggi: ${monthFormatter(peakMonth.date)} dengan total ${formatNumber(peakMonth.km, 1)} km (${peakMonth.runs.length} sesi).`);
 
       const completedMonths = months.filter(m => !m.partial);
@@ -3936,19 +4507,20 @@ $('shape').onchange=()=>{
       const qualifyingSpeedRuns = chrono.filter(a => !a.suspect && a.dist >= 3000 && a.time > 0);
       if (qualifyingSpeedRuns.length > 0) {
         const fastest = qualifyingSpeedRuns.reduce((best, a) => ((a.time / a.dist) < (best.time / best.dist) ? a : best));
-        const fastDate = fastest.date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+        const fastDate = fastest.date.toLocaleDateString(I18N.loc(), { day: 'numeric', month: 'short', year: 'numeric' });
         insights.push(`• Pace rata-rata tercepat (≥ 3 km): ${formatPace(fastest.time, fastest.dist)}/km pada ${fastDate} (${formatNumber(fastest.dist / 1000, 1)} km).`);
       }
 
       const odd = chrono.filter(a => a.suspect);
       if (odd.length) {
-        insights.push(`• Tidak dihitung sebagai rekor karena datanya janggal: ${odd.map(a => a.date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })).join(', ')}.`);
+        insights.push(`• Tidak dihitung sebagai rekor karena datanya janggal: ${odd.map(a => a.date.toLocaleDateString(I18N.loc(), { day: 'numeric', month: 'short', year: 'numeric' })).join(', ')}.`);
       }
 
       return insights;
     }
 
     function drawWrappedText(ctx, text, x, y, maxWidth, fontSize, color) {
+      text = I18N.tr(text);
       fontSize = phiSize(fontSize);
       ctx.font = `400 ${fontSize}px 'Inter', system-ui, sans-serif`;
       let line = '';
@@ -4058,7 +4630,7 @@ $('shape').onchange=()=>{
         if (idx % labelStep === 0) {
           drawCanvasText(
             ctx,
-            m.date.toLocaleDateString('id-ID', { month: 'short' }),
+            m.date.toLocaleDateString(I18N.loc(), { month: 'short' }),
             centerX,
             chartBaseY + 26,
             14,
@@ -4070,7 +4642,7 @@ $('shape').onchange=()=>{
 
       const colPositions = [44, 380, 540, 720, 895, 1036];
       let cursorY = 700;
-      ['BULAN', 'LARI', 'JARAK (KM)', 'MEDIAN PACE', 'DETAK JANTUNG', 'ELEVASI'].forEach((heading, idx) => {
+      ['BULAN', 'LARI', 'JARAK (KM)', 'MEDIAN PACE', 'DETAK JANTUNG', 'TANJAKAN'].forEach((heading, idx) => {
         drawCanvasText(ctx, heading, colPositions[idx], cursorY, 13, COLORS.muted, {
           w: 700,
           ls: 1,
@@ -4084,7 +4656,7 @@ $('shape').onchange=()=>{
         ctx.fillRect(44, cursorY + 14, 992, 1);
         cursorY += rowHeight;
         const rowColor = m.runs.length > 0 ? COLORS.fg : COLORS.muted;
-        const monthLabel = m.date.toLocaleDateString('id-ID', { month: 'short', year: 'numeric' }) + (m.partial ? ' (berjalan)' : '');
+        const monthLabel = m.date.toLocaleDateString(I18N.loc(), { month: 'short', year: 'numeric' }) + (m.partial ? ' (berjalan)' : '');
         const cells = [
           monthLabel,
           String(m.runs.length),
@@ -4147,8 +4719,8 @@ $('shape').onchange=()=>{
               ctx.fill();
             });
           }
-          drawCanvasText(ctx, firstVo2.dateStr, 66, cursorY + topRowH - 14, 12, COLORS.muted);
-          drawCanvasText(ctx, lastVo2.dateStr, 44 + cardW - 22, cursorY + topRowH - 14, 12, COLORS.muted, { align: 'right' });
+          drawCanvasText(ctx, prDateText(firstVo2.dateStr), 66, cursorY + topRowH - 14, 12, COLORS.muted);
+          drawCanvasText(ctx, prDateText(lastVo2.dateStr), 44 + cardW - 22, cursorY + topRowH - 14, 12, COLORS.muted, { align: 'right' });
         }
 
         if (adv.fitnessAge) {
@@ -4192,7 +4764,7 @@ $('shape').onchange=()=>{
             drawCanvasText(ctx, formatDurationClock(p.cur), cx + 18, cursorY + 66, 26, COLORS.fg, { w: 700, head: true });
             const diffSec = Math.round(p.cur - p.init);
             const deltaLabel = diffSec === 0
-              ? `Per ${lastP.dateStr}`
+              ? `Per ${prDateText(lastP.dateStr)}`
               : `${diffSec < 0 ? 'Lebih cepat ' + formatDurationClock(Math.abs(diffSec)) : '+' + formatDurationClock(diffSec) + ' vs awal'}`;
             drawCanvasText(ctx, deltaLabel, cx + 18, cursorY + 94, 12, diffSec < 0 ? '#22c55e' : COLORS.softMuted, { w: 600 });
           });
@@ -4206,8 +4778,8 @@ $('shape').onchange=()=>{
             const px = 44 + idx * (prCardW + 12);
             drawRoundedCard(ctx, px, cursorY, prCardW, 88);
             drawCanvasText(ctx, `PR · ${pr.label.toUpperCase()}`, px + 16, cursorY + 26, 11, accent, { w: 700, ls: 1 });
-            drawCanvasText(ctx, pr.formatted, px + 16, cursorY + 58, 21, COLORS.fg, { w: 700, head: true });
-            const dtShort = pr.dateStr ? pr.dateStr.slice(4, 16) : '';
+            drawCanvasText(ctx, prValueText(pr), px + 16, cursorY + 58, 21, COLORS.fg, { w: 700, head: true });
+            const dtShort = prDateText(pr.dateStr);
             drawCanvasText(ctx, dtShort, px + 16, cursorY + 77, 11, COLORS.muted);
           });
           cursorY += 104;
@@ -4314,7 +4886,7 @@ $('shape').onchange=()=>{
         cursorY += 138;
       }
 
-      cursorY += 38;
+      cursorY += hasFitnessSection ? 38 : 64;
       drawCanvasText(ctx, 'KONDISI SUHU & KEBIASAAN WAKTU LARI', 44, cursorY, 13, accent, { w: 700, ls: 2.5 });
       cursorY += 20;
 
@@ -4533,8 +5105,9 @@ $('shape').onchange=()=>{
         dom.status.textContent = `${loaded.length} aktivitas lari terbaca (${srcSummary}).`
           + (extraBadges.length ? ` Telemetri aktif: ${extraBadges.join(', ')}.` : '')
           + (noGpsCount ? ` ${noGpsCount} tanpa koordinat GPS.` : '')
+          + (loaded.some(a => a.noTime) ? ' Ada GPX tanpa waktu per titik: pace dan durasinya tidak tersedia, tanggal diambil dari metadata berkas.' : '')
           + (failedCount ? ` ${failedCount} berkas dilewati.` : '')
-          + (watchDiffs.size ? ` Jarak beda antara Strava dan jam, angka jam yang dipakai: ${[...watchDiffs.values()].map(d => `${d.date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })} ${formatNumber(d.strava / 1000, 2)} → ${formatNumber(d.garmin / 1000, 2)} km`).join(', ')}.` : '')
+          + (watchDiffs.size ? ` Jarak beda antara Strava dan jam, angka jam yang dipakai: ${[...watchDiffs.values()].map(d => `${d.date.toLocaleDateString(I18N.loc(), { day: 'numeric', month: 'short' })} ${formatNumber(d.strava / 1000, 2)} → ${formatNumber(d.garmin / 1000, 2)} km`).join(', ')}.` : '')
           + (loaded.some(a => a.suspect) ? ` ${loaded.filter(a => a.suspect).length} lari datanya janggal, tidak dihitung sebagai rekor.` : '');
       } catch (err) {
         dom.status.textContent = `Gagal membaca berkas: ${err.message}. Jika arsip ZIP terlalu besar, ekstrak dulu lalu pilih berkas di dalam folder activities.`;
@@ -4633,7 +5206,7 @@ $('shape').onchange=()=>{
         return;
       }
       const act = cell.a;
-      const dateStr = act.date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+      const dateStr = act.date.toLocaleDateString(I18N.loc(), { day: 'numeric', month: 'short', year: 'numeric' });
       const distStr = `${formatNumber((act.dist || 0) / 1000, 2)} km`;
       const paceStr = `${formatPace(act.time, act.dist)}/km`;
       const safeName = (act.name || '').replace(/[<>&]/g, '');
@@ -4689,7 +5262,7 @@ $('shape').onchange=()=>{
       }
 
       const act = hit.act;
-      const dateStr = hit.localDt.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+      const dateStr = hit.localDt.toLocaleDateString(I18N.loc(), { day: 'numeric', month: 'short', year: 'numeric' });
       const clockStr = formatClockHHMM(hit.localDt);
       const safeName = (act.name || '').replace(/[<>&]/g, '');
       const periodTag = hit.isAm ? 'AM' : 'PM';
@@ -4788,12 +5361,14 @@ $('shape').onchange=()=>{
       dom.viewAnalysis.hidden = hash !== 'analisis';
       document.getElementById('viewCard').hidden = !['rute', 'kalender', 'teknik'].includes(hash);
       document.getElementById('viewFly').hidden = hash !== 'flyover';
+      document.getElementById('viewTrack').hidden = hash !== 'track';
 
       document.querySelectorAll('nav button').forEach(btn => {
         btn.toggleAttribute('aria-current', btn.dataset.view === hash);
       });
       refreshAll();
       window.extraPages.fly(hash === 'flyover');
+      window.trackPage.show(hash === 'track');
     }
 
     document.querySelectorAll('nav button').forEach(btn => {
@@ -4803,6 +5378,12 @@ $('shape').onchange=()=>{
       });
     });
     dom.showBody.addEventListener('change', refreshAll);
+    (() => {
+      const sel = document.getElementById('lang');
+      sel.value = I18N.lang; document.documentElement.dataset.imgLang = I18N.lang;
+      sel.addEventListener('change', () => I18N.set(sel.value));
+      document.addEventListener('langchange', () => { document.documentElement.dataset.imgLang = I18N.lang; refreshAll(); });
+    })();
 
     window.addEventListener('hashchange', syncActiveRoute);
 
