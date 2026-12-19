@@ -341,8 +341,8 @@
     .grid-2 > *, .controls label { min-width: 0; }
     .controls select, .controls input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]) { width: 100%; min-width: 0; }
 
-    #tCanvas { background: #000; border-radius: 8px; }
-    @media (max-width: 760px) { #tCanvas { max-height: 56vh; width: auto !important; } }
+    #tCanvas, #rCanvas, #mCanvas, #hCanvas { background: #000; border-radius: 8px; }
+    @media (max-width: 760px) { #tCanvas, #rCanvas, #mCanvas, #hCanvas { max-height: 56vh; width: auto !important; } }
 
     .nav-lang { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; opacity: .9; }
     .nav-lang select { width: auto; min-width: 0; padding: 4px 8px; }
@@ -359,6 +359,9 @@
     <button type="button" data-view="teknik">Teknik lari</button>
     <button type="button" data-view="flyover">Flyover 3D</button>
     <button type="button" data-view="track">Overlay rute</button>
+    <button type="button" data-view="recap">Rekap animasi</button>
+    <button type="button" data-view="mosaic">Mosaik rute</button>
+    <button type="button" data-view="heat">Peta panas</button>
     <label class="nav-lang">Bahasa gambar <select id="lang" aria-label="Bahasa teks pada gambar dan video"><option value="id">Indonesia</option><option value="en">English</option></select></label>
     <span id="sourceBadge" class="nav-pill-info">Mode: Data Contoh</span>
   </nav>
@@ -708,6 +711,91 @@
     <div class="preview-wrap"><canvas id="tCanvas" width="540" height="960" aria-label="Pratinjau overlay rute"></canvas></div>
   </main>
 
+  <main id="viewRecap" hidden>
+    <section class="controls">
+      <h1>Rekap lari animasi</h1>
+      <p>Semua lari digambar berurutan di satu peta. Jarak, jumlah lari, dan tanjakan terus bertambah sampai layar total.</p>
+      <label>Periode<select id="rYear" disabled></select></label>
+      <div class="grid-2">
+        <label>Rasio video<select id="rShape">
+          <option value="1080x1920">9:16 (story)</option><option value="1080x1350">4:5</option><option value="1080x1080">1:1</option></select></label>
+        <label>Durasi<select id="rDur"><option value="20">20 detik</option><option value="30" selected>30 detik</option><option value="45">45 detik</option><option value="60">60 detik</option></select></label>
+      </div>
+      <div class="grid-2">
+        <label>Sembunyikan awal dan akhir<select id="rTrim"><option value="0">Tidak</option><option value="200" selected>200 m</option><option value="500">500 m</option><option value="1000">1 km</option></select></label>
+        <label>Kelancaran<select id="rFps"><option value="30">30 fps</option><option value="60">60 fps</option></select></label>
+      </div>
+      <label>Nama pelari (opsional)<input id="rName" maxlength="32" placeholder="kosong = tidak tampil"></label>
+      <fieldset class="vopts"><legend>Tampilkan</legend>
+        <label><input type="checkbox" id="rDate" checked> Tanggal dan nama lari</label>
+        <label><input type="checkbox" id="rBar" checked> Bar progres tanggal</label>
+        <label><input type="checkbox" id="rGlow" checked> Efek menyala</label>
+      </fieldset>
+      <label>Posisi waktu<input type="range" id="rSeek" min="0" max="1000" value="0" disabled></label>
+      <div class="btn-row"><button type="button" id="rPlay" disabled>Putar pratinjau</button></div>
+      <div class="btn-row"><button type="button" id="rRec" class="btn-primary" disabled>Unduh video MP4</button></div>
+      <p id="rStatus" class="status-badge"></p>
+    </section>
+    <div class="preview-wrap"><canvas id="rCanvas" width="540" height="960" aria-label="Pratinjau rekap lari setahun"></canvas></div>
+  </main>
+
+  <main id="viewMosaic" hidden>
+    <section class="controls">
+      <h1>Mosaik rute</h1>
+      <p>Setiap lari menjadi satu kotak kecil yang digambar berurutan sesuai tanggal. Jumlah lari, jarak, waktu, dan tanjakan terus bertambah sampai layar total.</p>
+      <label>Periode<select id="mYear" disabled></select></label>
+      <div class="grid-2">
+        <label>Rasio video<select id="mShape">
+          <option value="1080x1920">9:16 (story)</option><option value="1080x1350">4:5</option><option value="1080x1080">1:1</option></select></label>
+        <label>Durasi<select id="mDur"><option value="20">20 detik</option><option value="30" selected>30 detik</option><option value="45">45 detik</option><option value="60">60 detik</option></select></label>
+      </div>
+      <div class="grid-2">
+        <label>Sembunyikan awal dan akhir<select id="mTrim"><option value="0">Tidak</option><option value="200" selected>200 m</option><option value="500">500 m</option><option value="1000">1 km</option></select></label>
+        <label>Kelancaran<select id="mFps"><option value="30">30 fps</option><option value="60">60 fps</option></select></label>
+      </div>
+      <label>Nama pelari (opsional)<input id="mName" maxlength="32" placeholder="kosong = tidak tampil"></label>
+      <fieldset class="vopts"><legend>Tampilkan</legend>
+        <label><input type="checkbox" id="mDate" checked> Tanggal dan nama lari</label>
+        <label><input type="checkbox" id="mBar" checked> Bar progres tanggal</label>
+        <label><input type="checkbox" id="mGlow" checked> Efek menyala</label>
+      </fieldset>
+      <label>Posisi waktu<input type="range" id="mSeek" min="0" max="1000" value="0" disabled></label>
+      <div class="btn-row"><button type="button" id="mPlay" disabled>Putar pratinjau</button></div>
+      <div class="btn-row"><button type="button" id="mRec" class="btn-primary" disabled>Unduh video MP4</button></div>
+      <p id="mStatus" class="status-badge"></p>
+    </section>
+    <div class="preview-wrap"><canvas id="mCanvas" width="540" height="960" aria-label="Pratinjau mosaik rute"></canvas></div>
+  </main>
+
+  <main id="viewHeat" hidden>
+    <section class="controls">
+      <h1>Peta panas</h1>
+      <p>Semua rute lari ditumpuk di satu peta miring. Jalur yang sering dilewati makin terang, kamera bergerak mengikuti lari, dan angka total terus bertambah.</p>
+      <label>Periode<select id="hYear" disabled></select></label>
+      <div class="grid-2">
+        <label>Rasio video<select id="hShape">
+          <option value="1080x1920">9:16 (story)</option><option value="1080x1350">4:5</option><option value="1080x1080">1:1</option></select></label>
+        <label>Durasi<select id="hDur"><option value="20">20 detik</option><option value="30" selected>30 detik</option><option value="45">45 detik</option><option value="60">60 detik</option></select></label>
+      </div>
+      <div class="grid-2">
+        <label>Latar<select id="hBg"><option value="map" selected>Peta asli, digelapkan</option><option value="grid">Grid polos (tanpa internet)</option></select></label>
+        <label>Sembunyikan awal dan akhir<select id="hTrim"><option value="0">Tidak</option><option value="200" selected>200 m</option><option value="500">500 m</option><option value="1000">1 km</option></select></label>
+        <label>Kelancaran<select id="hFps"><option value="30">30 fps</option><option value="60">60 fps</option></select></label>
+      </div>
+      <label>Nama tempat (opsional)<input id="hName" maxlength="32" placeholder="mis. Bantul; kosong = tidak tampil"></label>
+      <fieldset class="vopts"><legend>Tampilkan</legend>
+        <label><input type="checkbox" id="hDate" checked> Tanggal dan nama lari</label>
+        <label><input type="checkbox" id="hBar" checked> Bar progres tanggal</label>
+        <label><input type="checkbox" id="hGlow" checked> Efek menyala</label>
+      </fieldset>
+      <label>Posisi waktu<input type="range" id="hSeek" min="0" max="1000" value="0" disabled></label>
+      <div class="btn-row"><button type="button" id="hPlay" disabled>Putar pratinjau</button></div>
+      <div class="btn-row"><button type="button" id="hRec" class="btn-primary" disabled>Unduh video MP4</button></div>
+      <p id="hStatus" class="status-badge"></p>
+    </section>
+    <div class="preview-wrap"><canvas id="hCanvas" width="540" height="960" aria-label="Pratinjau peta panas"></canvas></div>
+  </main>
+
   <div id="tooltip" class="tooltip" hidden></div>
 
 
@@ -753,7 +841,7 @@
       'TERJAUH': 'LONGEST', 'Terjauh': 'Longest', 'TITIK START': 'START POINTS', 'TOTAL DI RUTE INI': 'TOTAL ON THIS ROUTE',
       'TOTAL JARAK': 'TOTAL DISTANCE', 'WAKTU DI TIAP ZONA DETAK JANTUNG': 'TIME IN EACH HEART RATE ZONE',
       'WAKTU KONTAK TANAH': 'GROUND CONTACT TIME', 'WAKTU LARI': 'RUN TIME', 'Tanjakan Maks': 'Max Ascent',
-      'Rata-rata semua lari': 'Average of all runs', 'Stabil': 'Stable',
+      'Rata-rata semua lari': 'Average of all runs', 'REKAP LARI': 'RUNNING RECAP', 'MOSAIK RUTE': 'ROUTE MOSAIC', 'PETA PANAS': 'HEAT MAP', 'JAM': 'HOURS', 'JEJAK': 'TRACKS', 'TANJAKAN (M)': 'ASCENT (M)', 'Stabil': 'Stable',
       'Urut tanggal, kiri → kanan': 'By date, left → right', 'Urut jarak terjauh, kiri → kanan': 'By longest distance, left → right',
       'Race   ·   ★ Terjauh   ·   ⚡ Tercepat (≥3 km)': 'Race   ·   ★ Longest   ·   ⚡ Fastest (≥3 km)',
       'Menjaga Fondasi Aerobik': 'Maintaining Aerobic Base', 'Meningkatkan Kapasitas Aerobik': 'Improving Aerobic Capacity',
@@ -1789,6 +1877,957 @@ window.trackPage = (() => {
     if (!list.length) { say('Tidak ada lari ber-GPS pada data ini.'); return; }
     prepRoute(); setPreviewSize(); tNow = 0; paint(0);
     say('Pilih lari, tambahkan video Anda bila ada, lalu putar pratinjau.');
+  }
+  return { show };
+})();
+  </script>
+  <script>
+window.recapPage = (() => {
+  const $ = id => document.getElementById(id);
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const ACC = '#ff5a1f';
+  let runs = [], seen = null, gen = 0, raf = 0, playing = false, tNow = 0, job = 0, busy = false, ready = false, yearsKey = '';
+  const L = { key: '', acc: null, k: 0 };
+  const say = s => { $('rStatus').textContent = s; };
+  const save = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+  const D = () => +$('rDur').value, FPS = () => +$('rFps').value;
+  const size = () => $('rShape').value.split('x').map(Number);
+  const loc = () => I18N.loc();
+  const dfmt = d => d.toLocaleDateString(loc(), { day: 'numeric', month: 'short', year: 'numeric' });
+  const km1 = v => I18N.num(v, v < 1000 ? 1 : 0);
+  const int = v => Math.round(v).toLocaleString(loc());
+
+  // ---------- data ----------
+  function thin(p, max = 600) {
+    if (p.length <= max) return p;
+    const out = [], st = (p.length - 1) / (max - 1);
+    for (let i = 0; i < max; i++) out.push(p[Math.round(i * st)]);
+    return out;
+  }
+  function prep() {
+    gen++; runs = [];
+    const y = $('rYear').value, trim = +$('rTrim').value;
+    const acts = activities.filter(a => a.pts && a.pts.length > 1 && a.date && !isNaN(a.date) && (y === 'all' || a.date.getFullYear() === +y)).sort((p, q) => p.date - q.date);
+    for (const a of acts) {
+      const p = thin(trimRouteEndpoints(a.pts, trim));
+      if (p.length > 1) runs.push({ a, p, km: a.dist / 1000, asc: a.asc || 0 });
+    }
+    let ck = 0, ca = 0;
+    for (const r of runs) { r.k0 = ck; r.a0 = ca; ck += r.km; ca += r.asc; }
+    if (!runs.length) { say(acts.length ? 'Semua rute terlalu pendek setelah awal dan akhir disembunyikan. Kurangi pemotongan.' : 'Tidak ada lari ber-GPS pada periode ini.'); return; }
+    say(`${runs.length} lari siap. Putar pratinjau, lalu unduh MP4.`);
+  }
+  const totals = () => runs.length ? { km: runs.at(-1).k0 + runs.at(-1).km, asc: runs.at(-1).a0 + runs.at(-1).asc } : { km: 0, asc: 0 };
+
+  // ---------- tata letak & peta ----------
+  function layout(W, H) {
+    const key = `${W}x${H}|${gen}`;
+    if (L.key === key) return;
+    const u = W / 1080, m = 55 * u;
+    const top = m + 330 * u, bottom = 345 * u + m;           // ruang judul di atas, blok angka di bawah
+    const P = { x: m, y: top, w: W - 2 * m, h: Math.max(200 * u, H - top - bottom) };
+    const all = runs.flatMap(r => r.p);
+    let la0 = 90, la1 = -90, lo0 = 180, lo1 = -180;
+    for (const q of all) { la0 = Math.min(la0, q[0]); la1 = Math.max(la1, q[0]); lo0 = Math.min(lo0, q[1]); lo1 = Math.max(lo1, q[1]); }
+    const kx = Math.cos((la0 + la1) / 2 * Math.PI / 180), bw = Math.max(1e-6, (lo1 - lo0) * kx), bh = Math.max(1e-6, la1 - la0);
+    const pad = 26 * u, sc = Math.min((P.w - 2 * pad) / bw, (P.h - 2 * pad) / bh);
+    const ox = (P.w - bw * sc) / 2, oy = (P.h - bh * sc) / 2;
+    for (const r of runs) {
+      const n = r.p.length; r.x = new Float32Array(n); r.y = new Float32Array(n); r.c = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        r.x[i] = ox + (r.p[i][1] - lo0) * kx * sc; r.y[i] = oy + (la1 - r.p[i][0]) * sc;
+        if (i) r.c[i] = r.c[i - 1] + Math.hypot(r.x[i] - r.x[i - 1], r.y[i] - r.y[i - 1]);
+      }
+      r.len = r.c[n - 1];
+    }
+    L.key = key; L.W = W; L.H = H; L.u = u; L.m = m; L.P = P;
+    L.acc = document.createElement('canvas'); L.acc.width = Math.ceil(P.w); L.acc.height = Math.ceil(P.h); L.k = 0;
+  }
+  function trace(g, r, f) {
+    g.beginPath(); g.moveTo(r.x[0], r.y[0]);
+    if (f >= 1) { for (let i = 1; i < r.x.length; i++) g.lineTo(r.x[i], r.y[i]); return [r.x.at(-1), r.y.at(-1)]; }
+    const target = r.len * f; let i = 1;
+    while (i < r.x.length && r.c[i] <= target) { g.lineTo(r.x[i], r.y[i]); i++; }
+    if (i >= r.x.length) return [r.x.at(-1), r.y.at(-1)];
+    const s = (target - r.c[i - 1]) / Math.max(1e-6, r.c[i] - r.c[i - 1]);
+    const hx = r.x[i - 1] + (r.x[i] - r.x[i - 1]) * s, hy = r.y[i - 1] + (r.y[i] - r.y[i - 1]) * s;
+    g.lineTo(hx, hy); return [hx, hy];
+  }
+  function addToAcc(r, glow) {
+    const g = L.acc.getContext('2d'), u = L.u;
+    g.globalCompositeOperation = 'lighter'; g.lineJoin = 'round'; g.lineCap = 'round';
+    if (glow) { trace(g, r, 1); g.strokeStyle = 'rgba(255,70,20,.10)'; g.lineWidth = 4.2 * u; g.stroke(); }
+    trace(g, r, 1); g.strokeStyle = 'rgba(230,80,28,.46)'; g.lineWidth = 1.3 * u; g.stroke();
+    g.globalCompositeOperation = 'source-over';
+  }
+  function advance(k, glow) {
+    if (L.glow !== glow) { L.glow = glow; L.k = 0; L.acc.getContext('2d').clearRect(0, 0, L.acc.width, L.acc.height); }
+    if (k < L.k) { L.acc.getContext('2d').clearRect(0, 0, L.acc.width, L.acc.height); L.k = 0; }
+    while (L.k < k) addToAcc(runs[L.k++], glow);
+  }
+
+  // ---------- gambar satu frame ----------
+  function rr(g, x, y, w, h, r) { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); }
+  function drawFrame(g, W, H, t) {
+    const o = { date: $('rDate').checked, bar: $('rBar').checked, glow: $('rGlow').checked, name: $('rName').value.trim() };
+    const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#101010'); bg.addColorStop(.45, '#070707'); bg.addColorStop(1, '#030303');
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    if (!runs.length) return;
+    layout(W, H);
+    const { u, m, P } = L, N = runs.length, Dd = D();
+    const intro = .5, hold = Math.min(3.5, Dd * .14), slot = (Dd - intro - hold) / N;
+    const x = (t - intro) / slot, fin = x >= N;
+    const idx = clamp(Math.floor(x), 0, N - 1), p = fin ? 1 : clamp(x - idx), started = x >= 0;
+    const cur = runs[idx];
+    const done = fin ? N : Math.max(0, Math.floor(x));
+    // angka kumulatif
+    const T = totals();
+    const km = fin ? T.km : started ? cur.k0 + cur.km * p : 0;
+    const asc = fin ? T.asc : started ? cur.a0 + cur.asc * p : 0;
+    const cnt = fin ? N : started ? idx + (p > .02 ? 1 : 0) : 0;
+    const font = (w, px, fam = 'Inter') => `${w} ${px}px ${fam}, system-ui, sans-serif`;
+    g.textBaseline = 'alphabetic';
+    // judul
+    g.letterSpacing = `${3 * u}px`; g.fillStyle = ACC; g.font = font(700, 26 * u); g.textAlign = 'left';
+    g.fillText('REKAP LARI', m, m + 26 * u); g.letterSpacing = '0px';
+    const y0 = runs[0].a.date.getFullYear(), y1 = runs.at(-1).a.date.getFullYear();
+    const yr = y0 === y1 ? String(y0) : `${y0}–${y1}`;
+    let fs = 140 * u; g.font = font(800, fs, 'Unbounded'); while (g.measureText(yr).width > W - 2 * m && fs > 40 * u) { fs *= .94; g.font = font(800, fs, 'Unbounded'); }
+    g.fillStyle = '#fff'; g.fillText(yr, m, m + 26 * u + 21 * u + fs * .9);
+    if (o.name) { g.font = font(500, 26 * u); g.fillStyle = 'rgba(255,255,255,.55)'; g.fillText(o.name, m, m + 26 * u + 21 * u + fs * .9 + 42 * u); }
+    // panel peta
+    rr(g, P.x, P.y, P.w, P.h, 26 * u); g.fillStyle = '#161616'; g.fill();
+    g.save(); rr(g, P.x, P.y, P.w, P.h, 26 * u); g.clip(); g.translate(P.x, P.y);
+    advance(done, o.glow); g.drawImage(L.acc, 0, 0);
+    if (started && !fin) {
+      g.lineJoin = 'round'; g.lineCap = 'round';
+      if (o.glow) { const h0 = trace(g, cur, p); g.strokeStyle = 'rgba(255,120,50,.30)'; g.lineWidth = 7 * u; g.stroke(); }
+      const hd = trace(g, cur, p); g.strokeStyle = '#ffe3b8'; g.lineWidth = 2.2 * u; g.stroke();
+      const gr = g.createRadialGradient(hd[0], hd[1], 0, hd[0], hd[1], 26 * u);
+      gr.addColorStop(0, 'rgba(255,150,70,.85)'); gr.addColorStop(1, 'rgba(255,90,30,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(hd[0], hd[1], 26 * u, 0, 7); g.fill();
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(hd[0], hd[1], 5 * u, 0, 7); g.fill();
+    }
+    g.restore();
+    // blok bawah
+    const by = P.y + P.h + 34 * u;
+    const first = runs[0].a.date, last = runs.at(-1).a.date;
+    g.fillStyle = '#fff'; g.textAlign = 'left';
+    if (fin) {
+      g.font = font(800, 68 * u, 'Unbounded'); g.fillText('Total', m, by + 68 * u * .8);
+      g.font = font(400, 26 * u); g.fillStyle = 'rgba(255,255,255,.55)'; g.fillText(`${dfmt(first)} – ${dfmt(last)}`, m, by + 68 * u * .8 + 36 * u);
+    } else if (o.date) {
+      const d = started ? cur.a.date : first;
+      g.font = font(800, 53 * u, 'Unbounded'); g.fillText(dfmt(d), m, by + 53 * u * .8);
+      g.font = font(400, 26 * u); g.fillStyle = 'rgba(255,255,255,.55)';
+      g.fillText(started ? (cur.a.name || (I18N.lang === 'en' ? 'Run' : 'Lari')) : '', m, by + 53 * u * .8 + 36 * u);
+    }
+    const sy = by + 190 * u, col = (W - 2 * m) / 3, sc = fin ? ACC : '#fff';
+    [[km1(km), 'KM'], [int(cnt), 'LARI'], [int(asc), 'TANJAKAN (M)']].forEach(([v, l], i) => {
+      g.fillStyle = sc; g.font = font(800, 53 * u, 'Unbounded'); g.fillText(v, m + i * col, sy);
+      g.fillStyle = 'rgba(255,255,255,.5)'; g.font = font(600, 16 * u); g.letterSpacing = `${2 * u}px`; g.fillText(l, m + i * col, sy + 26 * u); g.letterSpacing = '0px';
+    });
+    if (o.bar) {
+      const yy = sy + 26 * u + 40 * u, w = W - 2 * m, span = last - first;
+      const f = fin ? 1 : started ? (span > 0 ? clamp((cur.a.date - first) / span) : p) : 0;
+      g.fillStyle = 'rgba(255,255,255,.14)'; rr(g, m, yy, w, 6 * u, 3 * u); g.fill();
+      g.fillStyle = ACC; rr(g, m, yy, Math.max(6 * u, w * f), 6 * u, 3 * u); g.fill();
+      g.font = font(500, 16 * u); g.fillStyle = 'rgba(255,255,255,.5)'; g.textAlign = 'left'; g.fillText(dfmt(first), m, yy + 34 * u);
+      g.textAlign = 'right'; g.fillText(dfmt(last), W - m, yy + 34 * u); g.textAlign = 'left';
+    }
+  }
+
+  // ---------- pratinjau ----------
+  const pv = () => $('rCanvas');
+  function setPreviewSize() { const [W, H] = size(), c = pv(); c.width = 540; c.height = Math.round(540 * H / W); }
+  function paint(t) {
+    tNow = t; const c = pv(), g = c.getContext('2d');
+    drawFrame(g, c.width, c.height, t); $('rSeek').value = clamp(t / D()) * 1000;
+  }
+  function stopPlay() { playing = false; cancelAnimationFrame(raf); $('rPlay').textContent = 'Putar pratinjau'; }
+  function startPlay() {
+    if (!runs.length) return;
+    if (tNow >= D() - .05) tNow = 0;
+    playing = true; $('rPlay').textContent = 'Berhenti';
+    const base = performance.now() - tNow * 1000;
+    const loop = () => {
+      if (!playing) return;
+      const t = (performance.now() - base) / 1000;
+      if (t >= D()) { paint(D()); stopPlay(); return; }
+      paint(t); raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+  }
+
+  // ---------- unduhan MP4 ----------
+  function setBusy(on) {
+    busy = on; $('rRec').textContent = on ? 'Batalkan' : 'Unduh video MP4';
+    $('rPlay').disabled = $('rSeek').disabled = on;
+  }
+  async function pickCodec(w, h, fps) {
+    if (!window.VideoEncoder || !window.Mp4Muxer) return null;
+    for (const [codec, mux] of [['avc1.64002a', 'avc'], ['avc1.4d002a', 'avc'], ['vp09.00.41.08', 'vp9']]) {
+      const config = { codec, width: w, height: h, bitrate: fps > 30 ? 16e6 : 10e6, framerate: fps };
+      if ((await VideoEncoder.isConfigSupported(config)).supported) return { config, mux };
+    }
+    return null;
+  }
+  async function exportMp4() {
+    if (!runs.length) return;
+    const id = ++job, Dd = D(), fps = FPS(), [W, H] = size();
+    setBusy(true); stopPlay();
+    let encoder;
+    try {
+      const pick = await pickCodec(W, H, fps);
+      if (!pick) { say('Browser ini tidak mendukung pembuatan video frame demi frame. Pakai Chrome atau Edge terbaru.'); return; }
+      try { await Promise.all([document.fonts.load('800 40px Unbounded'), document.fonts.load('500 20px Inter')]); } catch {}
+      const mux = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), fastStart: 'in-memory', video: { codec: pick.mux, width: W, height: H } });
+      let failed = null;
+      encoder = new VideoEncoder({ output: (c, m) => mux.addVideoChunk(c, m), error: e => failed = e });
+      encoder.configure(pick.config);
+      const out = document.createElement('canvas'); out.width = W; out.height = H;
+      const g = out.getContext('2d'), frames = Math.round(Dd * fps), t00 = performance.now();
+      for (let i = 0; i < frames; i++) {
+        if (job !== id) return;
+        if (failed) throw failed;
+        drawFrame(g, W, H, i / fps);
+        const fr = new VideoFrame(out, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) });
+        encoder.encode(fr, { keyFrame: i % (fps * 2) === 0 }); fr.close();
+        while (encoder.encodeQueueSize > 4) await new Promise(ok => setTimeout(ok, 10));
+        if (i % 15 === 14) {
+          const left = (performance.now() - t00) / (i + 1) * (frames - i - 1) / 6e4;
+          $('rSeek').value = i / frames * 1000;
+          say(`Membuat video ${Math.round(i / frames * 100)}%, sisa sekitar ${Math.max(1, Math.ceil(left))} menit. Biarkan tab ini tetap terlihat.`);
+        }
+      }
+      await encoder.flush(); mux.finalize();
+      save(new Blob([mux.target.buffer], { type: 'video/mp4' }), 'rekap-lari.mp4');
+      say('Video diunduh. Hasilnya tanpa suara; tambahkan musik di editor video atau aplikasi sosial media.');
+    } catch (e) { say('Gagal membuat video: ' + e.message); }
+    finally { if (encoder && encoder.state !== 'closed') try { encoder.close(); } catch {} setBusy(false); paint(0); }
+  }
+
+  // ---------- pemasangan ----------
+  function refresh() { if (busy) return; stopPlay(); prep(); setPreviewSize(); paint(0); }
+  function init() {
+    $('rYear').onchange = $('rTrim').onchange = refresh;
+    $('rShape').onchange = $('rDur').onchange = () => { setPreviewSize(); paint(Math.min(tNow, D())); };
+    $('rName').oninput = () => { if (!playing && !busy) paint(tNow); };
+    for (const id of ['rDate', 'rBar', 'rGlow']) $(id).onchange = () => { if (!playing && !busy) paint(tNow); };
+    $('rPlay').onclick = () => playing ? stopPlay() : startPlay();
+    $('rSeek').oninput = () => { if (runs.length) { stopPlay(); paint($('rSeek').value / 1000 * D()); } };
+    $('rRec').onclick = () => busy ? (job++, say('Dibatalkan.')) : exportMp4();
+    document.addEventListener('langchange', () => { if (ready && !busy) paint(tNow); });
+  }
+  function show(on) {
+    if (!on) { stopPlay(); return; }
+    if (!ready) { init(); ready = true; }
+    if (seen === activities) return;
+    seen = activities; stopPlay();
+    const ys = [...new Set(activities.filter(a => a.pts && a.pts.length > 1 && a.date && !isNaN(a.date)).map(a => a.date.getFullYear()))].sort((p, q) => q - p);
+    $('rYear').replaceChildren(...ys.map(y => new Option(String(y), y)), ...(ys.length > 1 ? [new Option('Semua tahun', 'all')] : []));
+    $('rYear').disabled = !ys.length;
+    for (const id of ['rPlay', 'rSeek', 'rRec']) $(id).disabled = !ys.length;
+    if (!$('rName').value) { const h = ($('handle') || {}).value; if (h && h !== '@namaanda') $('rName').value = h; }
+    if (!ys.length) { runs = []; say('Tidak ada lari ber-GPS pada data ini.'); return; }
+    refresh();
+  }
+  return { show };
+})();
+  </script>
+  <script>
+window.mosaicPage = (() => {
+  const $ = id => document.getElementById(id);
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const ACC = '#ff5a1f';
+  let items = [], G = 0, seen = null, gen = 0, raf = 0, playing = false, tNow = 0, job = 0, busy = false, ready = false;
+  const L = { key: '', acc: null, k: 0 };
+  const say = s => { $('mStatus').textContent = s; };
+  const save = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+  const D = () => +$('mDur').value, FPS = () => +$('mFps').value;
+  const size = () => $('mShape').value.split('x').map(Number);
+  const loc = () => I18N.loc();
+  const dfmt = d => d.toLocaleDateString(loc(), { day: 'numeric', month: 'short', year: 'numeric' });
+  const int = v => Math.round(v).toLocaleString(loc());
+  const km1 = v => I18N.num(v, v < 1000 ? 1 : 0);
+
+  // ---------- data ----------
+  function thin(p, max = 300) {
+    if (p.length <= max) return p;
+    const out = [], st = (p.length - 1) / (max - 1);
+    for (let i = 0; i < max; i++) out.push(p[Math.round(i * st)]);
+    return out;
+  }
+  function prep() {
+    gen++; items = []; G = 0;
+    const y = $('mYear').value, trim = +$('mTrim').value;
+    const acts = activities.filter(a => a.date && !isNaN(a.date) && (y === 'all' || a.date.getFullYear() === +y)).sort((p, q) => p.date - q.date);
+    let ck = 0, ca = 0, ct = 0;
+    for (const a of acts) {
+      let p = a.pts && a.pts.length > 1 ? thin(trimRouteEndpoints(a.pts, trim)) : null;
+      if (p && p.length < 2) p = null;
+      const it = { a, p, km: a.dist / 1000, asc: a.asc || 0, t: a.time || 0, k0: ck, a0: ca, t0: ct, g0: G };
+      ck += it.km; ca += it.asc; ct += it.t; if (p) G++;
+      items.push(it);
+    }
+    if (!items.length) { say('Tidak ada lari pada periode ini.'); return; }
+    if (!G) { say('Tidak ada lari ber-GPS pada periode ini, atau semua rutenya terlalu pendek setelah awal dan akhir disembunyikan.'); items = []; return; }
+    say(`${items.length} lari (${G} dengan rute) siap. Putar pratinjau, lalu unduh MP4.`);
+  }
+  const totals = () => { const l = items.at(-1); return { km: l.k0 + l.km, asc: l.a0 + l.asc, t: l.t0 + l.t }; };
+
+  // ---------- tata letak kotak ----------
+  function layout(W, H) {
+    const key = `${W}x${H}|${gen}`;
+    if (L.key === key) return;
+    const u = W / 1080, m = 55 * u;
+    const top = m + 330 * u, bottom = 345 * u + m;
+    const A = { x: m, y: top, w: W - 2 * m, h: Math.max(200 * u, H - top - bottom) };
+    let best = 1, s = 0;
+    for (let c = 1; c <= G; c++) { const v = Math.min(A.w / c, A.h / Math.ceil(G / c)); if (v > s) { s = v; best = c; } }
+    s = Math.min(s, 240 * u);
+    const cols = best, gx = (A.w - cols * s) / 2;
+    let gi = 0;
+    for (const it of items) {
+      if (!it.p) continue;
+      const cx = gx + (gi % cols) * s, cy = Math.floor(gi / cols) * s; gi++;
+      const pad = s * .14, bx = s - 2 * pad;
+      const p = it.p, n = p.length;
+      let la0 = 90, la1 = -90, lo0 = 180, lo1 = -180;
+      for (const q of p) { la0 = Math.min(la0, q[0]); la1 = Math.max(la1, q[0]); lo0 = Math.min(lo0, q[1]); lo1 = Math.max(lo1, q[1]); }
+      const kx = Math.cos((la0 + la1) / 2 * Math.PI / 180), bw = Math.max(1e-7, (lo1 - lo0) * kx), bh = Math.max(1e-7, la1 - la0);
+      const sc = Math.min(bx / bw, bx / bh), ox = cx + pad + (bx - bw * sc) / 2, oy = cy + pad + (bx - bh * sc) / 2;
+      it.x = new Float32Array(n); it.y = new Float32Array(n); it.c = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        it.x[i] = ox + (p[i][1] - lo0) * kx * sc; it.y[i] = oy + (la1 - p[i][0]) * sc;
+        if (i) it.c[i] = it.c[i - 1] + Math.hypot(it.x[i] - it.x[i - 1], it.y[i] - it.y[i - 1]);
+      }
+      it.len = it.c[n - 1];
+    }
+    L.key = key; L.u = u; L.m = m; L.A = A; L.s = s; L.lw = clamp(s * .03, 1.1 * u, 3.2 * u);
+    L.acc = document.createElement('canvas'); L.acc.width = Math.ceil(A.w); L.acc.height = Math.ceil(A.h); L.k = 0;
+  }
+  function trace(g, r, f) {
+    g.beginPath(); g.moveTo(r.x[0], r.y[0]);
+    if (f >= 1) { for (let i = 1; i < r.x.length; i++) g.lineTo(r.x[i], r.y[i]); return [r.x.at(-1), r.y.at(-1)]; }
+    const target = r.len * f; let i = 1;
+    while (i < r.x.length && r.c[i] <= target) { g.lineTo(r.x[i], r.y[i]); i++; }
+    if (i >= r.x.length) return [r.x.at(-1), r.y.at(-1)];
+    const s = (target - r.c[i - 1]) / Math.max(1e-6, r.c[i] - r.c[i - 1]);
+    const hx = r.x[i - 1] + (r.x[i] - r.x[i - 1]) * s, hy = r.y[i - 1] + (r.y[i] - r.y[i - 1]) * s;
+    g.lineTo(hx, hy); return [hx, hy];
+  }
+  const routed = () => items.filter(i => i.p);
+  function addToAcc(r, glow) {
+    const g = L.acc.getContext('2d');
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    if (glow) { trace(g, r, 1); g.strokeStyle = 'rgba(255,70,20,.16)'; g.lineWidth = L.lw * 3.4; g.stroke(); }
+    trace(g, r, 1); g.strokeStyle = 'rgba(255,92,38,.95)'; g.lineWidth = L.lw; g.stroke();
+  }
+  function advance(k, glow) {
+    const R = routed(), clear = () => L.acc.getContext('2d').clearRect(0, 0, L.acc.width, L.acc.height);
+    if (L.glow !== glow || k < L.k) { L.glow = glow; clear(); L.k = 0; }
+    while (L.k < k) addToAcc(R[L.k++], glow);
+  }
+
+  // ---------- gambar satu frame ----------
+  function rr(g, x, y, w, h, r) { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); }
+  function drawFrame(g, W, H, t) {
+    const o = { date: $('mDate').checked, bar: $('mBar').checked, glow: $('mGlow').checked, name: $('mName').value.trim() };
+    const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#101010'); bg.addColorStop(.45, '#070707'); bg.addColorStop(1, '#030303');
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    if (!items.length) return;
+    layout(W, H);
+    const { u, m, A } = L, N = items.length, Dd = D();
+    const intro = .5, hold = Math.min(3.5, Dd * .14), slot = (Dd - intro - hold) / N;
+    const x = (t - intro) / slot, fin = x >= N, started = x >= 0;
+    const idx = clamp(Math.floor(x), 0, N - 1), p = fin ? 1 : clamp(x - idx);
+    const cur = items[idx];
+    const doneItems = fin ? N : Math.max(0, Math.floor(x));
+    const doneCells = doneItems >= N ? G : items[doneItems].g0;
+    const T = totals();
+    const km = fin ? T.km : started ? cur.k0 + cur.km * p : 0;
+    const asc = fin ? T.asc : started ? cur.a0 + cur.asc * p : 0;
+    const hrs = (fin ? T.t : started ? cur.t0 + cur.t * p : 0) / 3600;
+    const cnt = fin ? N : started ? idx + (p > .02 ? 1 : 0) : 0;
+    const trk = fin ? G : started ? cur.g0 + (cur.p && p > .02 ? 1 : 0) : 0;
+    const font = (w, px, fam = 'Inter') => `${w} ${px}px ${fam}, system-ui, sans-serif`;
+    g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+    // judul
+    g.letterSpacing = `${3 * u}px`; g.fillStyle = ACC; g.font = font(700, 26 * u);
+    g.fillText('MOSAIK RUTE', m, m + 26 * u); g.letterSpacing = '0px';
+    const y0 = items[0].a.date.getFullYear(), y1 = items.at(-1).a.date.getFullYear();
+    const yr = y0 === y1 ? String(y0) : `${y0}–${y1}`;
+    let fs = 140 * u; g.font = font(800, fs, 'Unbounded'); while (g.measureText(yr).width > W - 2 * m && fs > 40 * u) { fs *= .94; g.font = font(800, fs, 'Unbounded'); }
+    g.fillStyle = '#fff'; g.fillText(yr, m, m + 26 * u + 21 * u + fs * .9);
+    if (o.name) { g.font = font(500, 26 * u); g.fillStyle = 'rgba(255,255,255,.55)'; g.fillText(o.name, m, m + 26 * u + 21 * u + fs * .9 + 42 * u); }
+    // kotak rute
+    g.save(); g.translate(A.x, A.y);
+    advance(doneCells, o.glow); g.drawImage(L.acc, 0, 0);
+    if (started && !fin && cur.p) {
+      g.lineJoin = 'round'; g.lineCap = 'round';
+      if (o.glow) { trace(g, cur, p); g.strokeStyle = 'rgba(255,120,50,.35)'; g.lineWidth = L.lw * 3.4; g.stroke(); }
+      const hd = trace(g, cur, p); g.strokeStyle = '#ffe3b8'; g.lineWidth = L.lw * 1.1; g.stroke();
+      const r0 = Math.max(10 * u, L.s * .22), gr = g.createRadialGradient(hd[0], hd[1], 0, hd[0], hd[1], r0);
+      gr.addColorStop(0, 'rgba(255,150,70,.9)'); gr.addColorStop(1, 'rgba(255,90,30,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(hd[0], hd[1], r0, 0, 7); g.fill();
+    }
+    g.restore();
+    // blok bawah
+    const by = A.y + A.h + 34 * u;
+    const first = items[0].a.date, last = items.at(-1).a.date;
+    g.fillStyle = fin ? ACC : '#fff'; g.font = font(800, 68 * u, 'Unbounded');
+    const head = fin ? I18N.L(`${int(cnt)} lari di ${yr}`, `${int(cnt)} runs in ${yr}`) : I18N.L(`${int(cnt)} lari`, `${int(cnt)} ${cnt === 1 ? 'run' : 'runs'}`);
+    g.fillText(head, m, by + 68 * u * .8);
+    g.font = font(400, 26 * u); g.fillStyle = 'rgba(255,255,255,.55)';
+    if (fin) g.fillText(`${dfmt(first)} – ${dfmt(last)}`, m, by + 68 * u * .8 + 36 * u);
+    else if (o.date && started) g.fillText(`${dfmt(cur.a.date)} · ${cur.a.name || I18N.L('Lari', 'Run')}`, m, by + 68 * u * .8 + 36 * u);
+    const sy = by + 190 * u, col = (W - 2 * m) / 4, sc = fin ? ACC : '#fff';
+    const hasT = T.t > 0;
+    [[km1(km), 'KM'], [hasT ? int(hrs) : '–', 'JAM'], [int(asc), 'TANJAKAN (M)'], [int(trk), 'JEJAK']].forEach(([v, l], i) => {
+      g.fillStyle = sc; g.font = font(800, 42 * u, 'Unbounded'); g.fillText(v, m + i * col, sy);
+      g.fillStyle = 'rgba(255,255,255,.5)'; g.font = font(600, 16 * u); g.letterSpacing = `${2 * u}px`; g.fillText(l, m + i * col, sy + 26 * u); g.letterSpacing = '0px';
+    });
+    if (o.bar) {
+      const yy = sy + 26 * u + 40 * u, w = W - 2 * m, span = last - first;
+      const f = fin ? 1 : started ? (span > 0 ? clamp((cur.a.date - first) / span) : p) : 0;
+      g.fillStyle = 'rgba(255,255,255,.14)'; rr(g, m, yy, w, 6 * u, 3 * u); g.fill();
+      g.fillStyle = ACC; rr(g, m, yy, Math.max(6 * u, w * f), 6 * u, 3 * u); g.fill();
+      g.font = font(500, 16 * u); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillText(dfmt(first), m, yy + 34 * u);
+      g.textAlign = 'right'; g.fillText(dfmt(last), W - m, yy + 34 * u); g.textAlign = 'left';
+    }
+  }
+
+  // ---------- pratinjau ----------
+  const pv = () => $('mCanvas');
+  function setPreviewSize() { const [W, H] = size(), c = pv(); c.width = 540; c.height = Math.round(540 * H / W); }
+  function paint(t) { tNow = t; const c = pv(); drawFrame(c.getContext('2d'), c.width, c.height, t); $('mSeek').value = clamp(t / D()) * 1000; }
+  function stopPlay() { playing = false; cancelAnimationFrame(raf); $('mPlay').textContent = 'Putar pratinjau'; }
+  function startPlay() {
+    if (!items.length) return;
+    if (tNow >= D() - .05) tNow = 0;
+    playing = true; $('mPlay').textContent = 'Berhenti';
+    const base = performance.now() - tNow * 1000;
+    const loop = () => {
+      if (!playing) return;
+      const t = (performance.now() - base) / 1000;
+      if (t >= D()) { paint(D()); stopPlay(); return; }
+      paint(t); raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+  }
+
+  // ---------- unduhan MP4 ----------
+  function setBusy(on) { busy = on; $('mRec').textContent = on ? 'Batalkan' : 'Unduh video MP4'; $('mPlay').disabled = $('mSeek').disabled = on; }
+  async function pickCodec(w, h, fps) {
+    if (!window.VideoEncoder || !window.Mp4Muxer) return null;
+    for (const [codec, mux] of [['avc1.64002a', 'avc'], ['avc1.4d002a', 'avc'], ['vp09.00.41.08', 'vp9']]) {
+      const config = { codec, width: w, height: h, bitrate: fps > 30 ? 16e6 : 10e6, framerate: fps };
+      if ((await VideoEncoder.isConfigSupported(config)).supported) return { config, mux };
+    }
+    return null;
+  }
+  async function exportMp4() {
+    if (!items.length) return;
+    const id = ++job, Dd = D(), fps = FPS(), [W, H] = size();
+    setBusy(true); stopPlay();
+    let encoder;
+    try {
+      const pick = await pickCodec(W, H, fps);
+      if (!pick) { say('Browser ini tidak mendukung pembuatan video frame demi frame. Pakai Chrome atau Edge terbaru.'); return; }
+      try { await Promise.all([document.fonts.load('800 40px Unbounded'), document.fonts.load('500 20px Inter')]); } catch {}
+      const mux = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), fastStart: 'in-memory', video: { codec: pick.mux, width: W, height: H } });
+      let failed = null;
+      encoder = new VideoEncoder({ output: (c, m) => mux.addVideoChunk(c, m), error: e => failed = e });
+      encoder.configure(pick.config);
+      const out = document.createElement('canvas'); out.width = W; out.height = H;
+      const g = out.getContext('2d'), frames = Math.round(Dd * fps), t00 = performance.now();
+      for (let i = 0; i < frames; i++) {
+        if (job !== id) return;
+        if (failed) throw failed;
+        drawFrame(g, W, H, i / fps);
+        const fr = new VideoFrame(out, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) });
+        encoder.encode(fr, { keyFrame: i % (fps * 2) === 0 }); fr.close();
+        while (encoder.encodeQueueSize > 4) await new Promise(ok => setTimeout(ok, 10));
+        if (i % 15 === 14) {
+          const left = (performance.now() - t00) / (i + 1) * (frames - i - 1) / 6e4;
+          $('mSeek').value = i / frames * 1000;
+          say(`Membuat video ${Math.round(i / frames * 100)}%, sisa sekitar ${Math.max(1, Math.ceil(left))} menit. Biarkan tab ini tetap terlihat.`);
+        }
+      }
+      await encoder.flush(); mux.finalize();
+      save(new Blob([mux.target.buffer], { type: 'video/mp4' }), 'mosaik-rute.mp4');
+      say('Video diunduh. Hasilnya tanpa suara; tambahkan musik di editor video atau aplikasi sosial media.');
+    } catch (e) { say('Gagal membuat video: ' + e.message); }
+    finally { if (encoder && encoder.state !== 'closed') try { encoder.close(); } catch {} setBusy(false); paint(0); }
+  }
+
+  // ---------- pemasangan ----------
+  function refresh() { if (busy) return; stopPlay(); prep(); setPreviewSize(); paint(0); }
+  function init() {
+    $('mYear').onchange = $('mTrim').onchange = refresh;
+    $('mShape').onchange = $('mDur').onchange = () => { setPreviewSize(); paint(Math.min(tNow, D())); };
+    $('mName').oninput = () => { if (!playing && !busy) paint(tNow); };
+    for (const id of ['mDate', 'mBar', 'mGlow']) $(id).onchange = () => { if (!playing && !busy) paint(tNow); };
+    $('mPlay').onclick = () => playing ? stopPlay() : startPlay();
+    $('mSeek').oninput = () => { if (items.length) { stopPlay(); paint($('mSeek').value / 1000 * D()); } };
+    $('mRec').onclick = () => busy ? (job++, say('Dibatalkan.')) : exportMp4();
+    document.addEventListener('langchange', () => { if (ready && !busy) paint(tNow); });
+  }
+  function show(on) {
+    if (!on) { stopPlay(); return; }
+    if (!ready) { init(); ready = true; }
+    if (seen === activities) return;
+    seen = activities; stopPlay();
+    const ys = [...new Set(activities.filter(a => a.pts && a.pts.length > 1 && a.date && !isNaN(a.date)).map(a => a.date.getFullYear()))].sort((p, q) => q - p);
+    $('mYear').replaceChildren(...ys.map(y => new Option(String(y), y)), ...(ys.length > 1 ? [new Option('Semua tahun', 'all')] : []));
+    $('mYear').disabled = !ys.length;
+    for (const id of ['mPlay', 'mSeek', 'mRec']) $(id).disabled = !ys.length;
+    if (!$('mName').value) { const h = ($('handle') || {}).value; if (h && h !== '@namaanda') $('mName').value = h; }
+    if (!ys.length) { items = []; say('Tidak ada lari ber-GPS pada data ini.'); return; }
+    refresh();
+  }
+  return { show };
+})();
+  </script>
+  <script>
+window.heatPage = (() => {
+  const $ = id => document.getElementById(id);
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const ACC = '#ff5a1f';
+  let items = [], G = 0, seen = null, gen = 0, raf = 0, playing = false, tNow = 0, job = 0, busy = false, ready = false;
+  const L = { key: '', acc: null, k: 0 };
+  const say = s => { $('hStatus').textContent = s; };
+  const save = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+  const D = () => +$('hDur').value, FPS = () => +$('hFps').value;
+  const size = () => $('hShape').value.split('x').map(Number);
+  const loc = () => I18N.loc();
+  const dfmt = d => d.toLocaleDateString(loc(), { day: 'numeric', month: 'short', year: 'numeric' });
+  const int = v => Math.round(v).toLocaleString(loc());
+  const km1 = v => I18N.num(v, v < 1000 ? 1 : 0);
+
+  // ---------- data ----------
+  function thin(p, max = 300) {
+    if (p.length <= max) return p;
+    const out = [], st = (p.length - 1) / (max - 1);
+    for (let i = 0; i < max; i++) out.push(p[Math.round(i * st)]);
+    return out;
+  }
+  function prep() {
+    gen++; items = []; G = 0;
+    const y = $('hYear').value, trim = +$('hTrim').value;
+    const acts = activities.filter(a => a.date && !isNaN(a.date) && (y === 'all' || a.date.getFullYear() === +y)).sort((p, q) => p.date - q.date);
+    let ck = 0, ca = 0, ct = 0;
+    for (const a of acts) {
+      let p = a.pts && a.pts.length > 1 ? thin(trimRouteEndpoints(a.pts, trim)) : null;
+      if (p && p.length < 2) p = null;
+      const it = { a, p, km: a.dist / 1000, asc: a.asc || 0, t: a.time || 0, k0: ck, a0: ca, t0: ct, g0: G };
+      ck += it.km; ca += it.asc; ct += it.t; if (p) G++;
+      items.push(it);
+    }
+    if (!items.length) { say('Tidak ada lari pada periode ini.'); return; }
+    if (!G) { say('Tidak ada lari ber-GPS pada periode ini, atau semua rutenya terlalu pendek setelah awal dan akhir disembunyikan.'); items = []; return; }
+    say(`${items.length} lari (${G} dengan rute) siap. Putar pratinjau, lalu unduh MP4.`);
+  }
+  const totals = () => { const l = items.at(-1); return { km: l.k0 + l.km, asc: l.a0 + l.asc, t: l.t0 + l.t }; };
+
+  // ---------- dunia (peta datar tempat semua rute ditumpuk) ----------
+  const WCMAX = 2048;
+  function layout() {
+    const key = `${gen}`;
+    if (L.key === key) return;
+    let la0 = 90, la1 = -90, lo0 = 180, lo1 = -180;
+    for (const it of items) if (it.p) for (const q of it.p) { la0 = Math.min(la0, q[0]); la1 = Math.max(la1, q[0]); lo0 = Math.min(lo0, q[1]); lo1 = Math.max(lo1, q[1]); }
+    const kx = Math.cos((la0 + la1) / 2 * Math.PI / 180);
+    const bw = Math.max(1e-6, (lo1 - lo0) * kx), bh = Math.max(1e-6, la1 - la0);
+    const sc = WCMAX / (Math.max(bw, bh) * 1.25), pad = Math.max(bw, bh) * .125 * sc;
+    L.w = Math.ceil(bw * sc + 2 * pad); L.h = Math.ceil(bh * sc + 2 * pad); L.long = Math.max(bw, bh) * sc;
+    L.cx = L.w / 2; L.cy = L.h / 2;
+    const routedList = [];
+    for (const it of items) {
+      if (!it.p) continue;
+      const n = it.p.length; it.x = new Float32Array(n); it.y = new Float32Array(n);
+      let sx = 0, sy = 0;
+      for (let i = 0; i < n; i++) { it.x[i] = pad + (it.p[i][1] - lo0) * kx * sc; it.y[i] = pad + (la1 - it.p[i][0]) * sc; sx += it.x[i]; sy += it.y[i]; }
+      it.cx = sx / n; it.cy = sy / n;
+      let sa = 0, so = 0; for (const q of it.p) { sa += q[0]; so += q[1]; } it.clat = sa / n; it.clng = so / n; routedList.push(it);
+    }
+    L.R = routedList;
+    L.lw = Math.max(2, L.long / 520);
+    L.acc = document.createElement('canvas'); L.acc.width = L.w; L.acc.height = L.h;
+    L.fw = document.createElement('canvas'); L.fw.width = L.w; L.fw.height = L.h;
+    L.k = 0; L.glow = null; L.pat = null; L.key = key;
+  }
+  function path(g, it, f) {
+    g.beginPath(); g.moveTo(it.x[0], it.y[0]);
+    const n = it.x.length;
+    if (f >= 1) { for (let i = 1; i < n; i++) g.lineTo(it.x[i], it.y[i]); return [it.x[n - 1], it.y[n - 1]]; }
+    const pos = f * (n - 1), i0 = Math.floor(pos);
+    for (let i = 1; i <= i0; i++) g.lineTo(it.x[i], it.y[i]);
+    const s = pos - i0, hx = it.x[i0] + ((it.x[i0 + 1] ?? it.x[i0]) - it.x[i0]) * s, hy = it.y[i0] + ((it.y[i0 + 1] ?? it.y[i0]) - it.y[i0]) * s;
+    g.lineTo(hx, hy); return [hx, hy];
+  }
+  function base(g) { g.clearRect(0, 0, L.w, L.h); }
+  function gridPattern(g) {
+    const st = Math.max(16, Math.round(L.long / 16)), c = document.createElement('canvas'); c.width = c.height = st;
+    const q = c.getContext('2d'); q.strokeStyle = 'rgba(255,255,255,.2)'; q.lineWidth = Math.max(1.5, L.long / 700);
+    q.beginPath(); q.moveTo(0, 0); q.lineTo(st, 0); q.moveTo(0, 0); q.lineTo(0, st); q.stroke();
+    q.fillStyle = 'rgba(255,255,255,.28)'; q.fillRect(-2, -2, 5, 5);
+    return g.createPattern(c, 'repeat');
+  }
+  function stamp(g, it, glow) {
+    g.lineJoin = 'round'; g.lineCap = 'round'; g.globalCompositeOperation = 'lighter';
+    if (glow) { path(g, it, 1); g.strokeStyle = 'rgba(255,60,20,.07)'; g.lineWidth = L.lw * 4.5; g.stroke(); }
+    path(g, it, 1); g.strokeStyle = 'rgba(255,85,30,.30)'; g.lineWidth = L.lw; g.stroke();
+    g.globalCompositeOperation = 'source-over';
+  }
+  function advance(k, glow) {
+    const g = L.acc.getContext('2d');
+    if (L.glow !== glow || k < L.k) { L.glow = glow; base(g); L.k = 0; }
+    while (L.k < k) stamp(g, L.R[L.k++], glow);
+  }
+
+  // ---------- kamera miring ----------
+  const T0 = .36;
+  function camera(gr, fin, tFin) {
+    const R = L.R, G_ = R.length, sg = Math.max(1.5, G_ * .045);
+    let sw = 0, fx = 0, fy = 0;
+    for (let j = 0; j < G_; j++) {
+      const d = (j + .5 - gr) / sg, w = Math.exp(-d * d / 2);
+      sw += w; fx += w * R[j].cx; fy += w * R[j].cy;
+    }
+    fx = sw ? fx / sw : L.cx; fy = sw ? fy / sw : L.cy;
+    const e = x => x * x * (3 - 2 * x);
+    const open = e(clamp(gr / Math.max(2, G_ * .15)));
+    let zf = 1.2 - .45 * open, yaw = .32 * Math.sin(gr * .1) * open;
+    if (fin) { const q = e(clamp(tFin)); zf = zf + (1.3 - zf) * q; yaw = yaw * (1 - q) + .16 * q; fx += (L.cx - fx) * q; fy += (L.cy - fy) * q; }
+    return { fx, fy, zf, yaw };
+  }
+  function drawWorld(g, W, H, cam) {
+    const u = W / 1080, S = W / (L.long * cam.zf);
+    const dy = Math.max(1.5, 4 * u), A = H / (.55 * (1 - T0));
+    const fT = t => A * (1 / t - 1);
+    const yf = H * .5, tf = T0 + (1 - T0) * yf / H, Df = fT(tf);
+    const th = cam.yaw, cs = Math.cos(th), sn = Math.sin(th);
+    const dirx = sn, diry = -cs, rx = cs, ry = sn;
+    const bx = cam.fx - dirx * Df / S, by = cam.fy - diry * Df / S;
+    const fw = L.fw.getContext('2d');
+    const pat = L.pat || (L.pat = gridPattern(g));
+    g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'low';
+    for (let y = 0; y < H; y += dy) {
+      const y2 = Math.min(H, y + dy), ym = (y + y2) / 2;
+      const ta = T0 + (1 - T0) * y / H, tb = T0 + (1 - T0) * y2 / H, tm = (ta + tb) / 2;
+      const Da = fT(ta), Db = fT(tb), Dm = fT(tm);
+      const gt = Math.max(1e-3, (Da - Db) / S), sx = tm * S, k = (y2 - y) / gt;
+      const Px = bx + dirx * Dm / S, Py = by + diry * Dm / S;
+      const hw = W / (2 * sx), h2 = gt / 2;
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        const cx = Px + rx * hw * a + dirx * h2 * b, cy = Py + ry * hw * a + diry * h2 * b;
+        x0 = Math.min(x0, cx); x1 = Math.max(x1, cx); y0 = Math.min(y0, cy); y1 = Math.max(y1, cy);
+      }
+      const gx0 = Math.floor(x0), gy0 = Math.floor(y0), gx1 = Math.ceil(x1), gy1 = Math.ceil(y1);
+      x0 = Math.max(0, gx0); y0 = Math.max(0, gy0); x1 = Math.min(L.w, gx1); y1 = Math.min(L.h, gy1);
+      g.save(); g.beginPath(); g.rect(0, y, W, y2 - y + 1); g.clip();
+      g.setTransform(sx * cs, -k * sn, sx * sn, k * cs, W / 2 - sx * (Px * cs + Py * sn), ym + k * (Px * sn - Py * cs));
+      g.globalAlpha = .15 + .85 * Math.pow((tm - T0) / (1 - T0), 1.5);
+      g.fillStyle = pat; g.fillRect(gx0, gy0, gx1 - gx0, gy1 - gy0);
+      g.globalAlpha = 1;
+      if (x1 > x0 && y1 > y0) g.drawImage(L.fw, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
+      g.restore();
+    }
+    g.restore();
+  }
+
+  // ---------- gambar satu frame ----------
+  function rr(g, x, y, w, h, r) { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); }
+  function drawFrame(g, W, H, t) {
+    const o = { date: $('hDate').checked, bar: $('hBar').checked, glow: $('hGlow').checked, name: $('hName').value.trim() };
+    g.fillStyle = '#060606'; g.fillRect(0, 0, W, H);
+    if (!items.length) return;
+    layout();
+    const u = W / 1080, m = 55 * u, N = items.length, Dd = D();
+    const intro = .5, hold = Math.min(3.5, Dd * .14), slot = (Dd - intro - hold) / N;
+    const x = (t - intro) / slot, fin = x >= N, started = x >= 0;
+    const idx = clamp(Math.floor(x), 0, N - 1), p = fin ? 1 : clamp(x - idx);
+    const cur = items[idx];
+    const doneItems = fin ? N : Math.max(0, Math.floor(x));
+    const doneCells = doneItems >= N ? G : items[doneItems].g0;
+    const T = totals();
+    const km = fin ? T.km : started ? cur.k0 + cur.km * p : 0;
+    const asc = fin ? T.asc : started ? cur.a0 + cur.asc * p : 0;
+    const hrs = (fin ? T.t : started ? cur.t0 + cur.t * p : 0) / 3600;
+    const cnt = fin ? N : started ? idx + (p > .02 ? 1 : 0) : 0;
+    const gr = fin ? G : started ? cur.g0 + (cur.p ? p : 0) : 0;
+    if (useMap()) { try { g.drawImage(MP.map.getCanvas(), 0, 0, W, H); } catch {} }
+    else {
+      // peta
+      advance(doneCells, o.glow);
+      const fw = L.fw.getContext('2d');
+      fw.globalCompositeOperation = 'source-over'; fw.clearRect(0, 0, L.w, L.h); fw.drawImage(L.acc, 0, 0);
+      if (started && !fin && cur.p) {
+        fw.lineJoin = 'round'; fw.lineCap = 'round'; fw.globalCompositeOperation = 'lighter';
+        if (o.glow) { path(fw, cur, p); fw.strokeStyle = 'rgba(255,90,30,.22)'; fw.lineWidth = L.lw * 5; fw.stroke(); }
+        const hd = path(fw, cur, p); fw.strokeStyle = 'rgba(255,215,170,.85)'; fw.lineWidth = L.lw * 1.3; fw.stroke();
+        const r0 = L.lw * 9, gr2 = fw.createRadialGradient(hd[0], hd[1], 0, hd[0], hd[1], r0);
+        gr2.addColorStop(0, 'rgba(255,160,80,.9)'); gr2.addColorStop(1, 'rgba(255,90,30,0)');
+        fw.fillStyle = gr2; fw.beginPath(); fw.arc(hd[0], hd[1], r0, 0, 7); fw.fill();
+        fw.globalCompositeOperation = 'source-over';
+      }
+      const tFin = fin ? (t - (Dd - hold)) / Math.max(.5, hold * .7) : 0;
+      drawWorld(g, W, H, camera(gr, fin, tFin));
+
+    }
+    // kabut di cakrawala dan bayangan teks
+    let s = g.createLinearGradient(0, 0, 0, H * .36); s.addColorStop(0, useMap() ? 'rgba(6,6,6,.72)' : 'rgba(6,6,6,.9)'); s.addColorStop(1, 'rgba(6,6,6,0)');
+    g.fillStyle = s; g.fillRect(0, 0, W, H * .36);
+    const bt = H - (345 * u + m) - 200 * u;
+    s = g.createLinearGradient(0, bt, 0, bt + 200 * u + 60 * u); s.addColorStop(0, 'rgba(6,6,6,0)'); s.addColorStop(.6, 'rgba(6,6,6,.92)'); s.addColorStop(1, 'rgba(6,6,6,.97)');
+    g.fillStyle = s; g.fillRect(0, bt, W, H - bt);
+    // teks
+    const font = (w, px, fam = 'Inter') => `${w} ${px}px ${fam}, system-ui, sans-serif`;
+    g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+    g.letterSpacing = `${3 * u}px`; g.fillStyle = ACC; g.font = font(700, 26 * u);
+    g.fillText('PETA PANAS', m, m + 26 * u); g.letterSpacing = '0px';
+    const y0 = items[0].a.date.getFullYear(), y1 = items.at(-1).a.date.getFullYear();
+    const yr = y0 === y1 ? String(y0) : `${y0}–${y1}`;
+    let fs = 140 * u; g.font = font(800, fs, 'Unbounded'); while (g.measureText(yr).width > W - 2 * m && fs > 40 * u) { fs *= .94; g.font = font(800, fs, 'Unbounded'); }
+    g.fillStyle = '#fff'; g.fillText(yr, m, m + 26 * u + 21 * u + fs * .9);
+    const by = H - (345 * u + m) + 34 * u, first = items[0].a.date, last = items.at(-1).a.date;
+    const head = o.name || I18N.L(`${int(cnt)} lari`, `${int(cnt)} ${cnt === 1 ? 'run' : 'runs'}`);
+    let hs = 68 * u; g.font = font(800, hs, 'Unbounded'); while (g.measureText(head).width > W - 2 * m && hs > 30 * u) { hs *= .94; g.font = font(800, hs, 'Unbounded'); }
+    g.fillStyle = fin ? ACC : '#fff'; g.fillText(head, m, by + 68 * u * .8);
+    g.font = font(400, 26 * u); g.fillStyle = 'rgba(255,255,255,.6)';
+    if (fin) g.fillText(o.name ? I18N.L(`${int(cnt)} lari di ${yr}`, `${int(cnt)} runs in ${yr}`) : I18N.L(`Total ${yr}`, `Total ${yr}`), m, by + 68 * u * .8 + 36 * u);
+    else if (o.date && started) g.fillText(`${dfmt(cur.a.date)} · ${cur.a.name || I18N.L('Lari', 'Run')}`, m, by + 68 * u * .8 + 36 * u);
+    const sy = by + 190 * u, col = (W - 2 * m) / 4, sc = fin ? ACC : '#fff';
+    [[km1(km), 'KM'], [T.t > 0 ? int(hrs) : '–', 'JAM'], [int(asc), 'TANJAKAN (M)'], [int(cnt), 'LARI']].forEach(([v, l], i) => {
+      g.fillStyle = sc; g.font = font(800, 42 * u, 'Unbounded'); g.fillText(v, m + i * col, sy);
+      g.fillStyle = 'rgba(255,255,255,.55)'; g.font = font(600, 16 * u); g.letterSpacing = `${2 * u}px`; g.fillText(l, m + i * col, sy + 26 * u); g.letterSpacing = '0px';
+    });
+    if (useMap()) { g.font = font(400, 12 * u); g.fillStyle = 'rgba(255,255,255,.38)'; g.fillText('© OpenStreetMap · OpenFreeMap · Terrain: Mapzen/AWS', m, H - 24 * u); }
+    if (o.bar) {
+      const yy = sy + 26 * u + 40 * u, w = W - 2 * m, span = last - first;
+      const f = fin ? 1 : started ? (span > 0 ? clamp((cur.a.date - first) / span) : p) : 0;
+      g.fillStyle = 'rgba(255,255,255,.16)'; rr(g, m, yy, w, 6 * u, 3 * u); g.fill();
+      g.fillStyle = ACC; rr(g, m, yy, Math.max(6 * u, w * f), 6 * u, 3 * u); g.fill();
+      g.font = font(500, 16 * u); g.fillStyle = 'rgba(255,255,255,.55)'; g.fillText(dfmt(first), m, yy + 34 * u);
+      g.textAlign = 'right'; g.fillText(dfmt(last), W - m, yy + 34 * u); g.textAlign = 'left';
+    }
+  }
+
+
+  // ---------- peta asli (MapLibre + gaya gelap OpenFreeMap) ----------
+  const MP = { map: null, box: null, ready: false, failed: false, loading: null, nDone: -1, fit: null, fitKey: '' };
+  const useMap = () => $('hBg').value === 'map' && MP.ready && !MP.failed;
+  const STYLE_URL = 'https://tiles.openfreemap.org/styles/dark';
+  function darken(style) {
+    const set = (l, k, v) => { l.paint = l.paint || {}; l.paint[k] = v; };
+    for (const l of style.layers) {
+      if (l.id === 'background') set(l, 'background-color', '#070708');
+      else if (l.id === 'water') set(l, 'fill-color', '#0a0d12');
+      else if (l.id === 'waterway') set(l, 'line-color', '#0a0d12');
+      else if (l.id === 'building') { set(l, 'fill-color', '#25262c'); set(l, 'fill-outline-color', '#17181c'); set(l, 'fill-opacity', ['interpolate', ['linear'], ['zoom'], 12, 0, 14, .9]); }
+      else if (l.id === 'landuse_residential') { set(l, 'fill-color', '#101012'); set(l, 'fill-opacity', .8); }
+      else if (l.id === 'highway_minor') { set(l, 'line-color', '#22232a'); set(l, 'line-opacity', 1); }
+      else if (l.id === 'highway_major_inner') set(l, 'line-color', '#2b2c34');
+      else if (l.id === 'highway_major_casing') set(l, 'line-color', 'rgba(14,14,16,.9)');
+      else if (l.id === 'highway_path') set(l, 'line-color', '#202127');
+      else if (/^place_/.test(l.id) && l.type === 'symbol') { set(l, 'text-color', '#a4a8b3'); set(l, 'text-halo-color', 'rgba(0,0,0,.85)'); set(l, 'text-halo-width', 1.4); }
+      else if (l.id === 'water_name') { set(l, 'text-color', '#4d6e8f'); set(l, 'text-halo-color', 'rgba(0,0,0,.8)'); }
+      else if (/^highway_name/.test(l.id)) { set(l, 'text-color', '#6d7078'); }
+    }
+    style.sources.dem = { type: 'raster-dem', tileSize: 256, maxzoom: 12, encoding: 'terrarium', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'] };
+    const at = Math.max(0, style.layers.findIndex(l => l.id === 'building'));
+    style.layers.splice(at, 0, { id: 'relief', type: 'hillshade', source: 'dem', paint: { 'hillshade-exaggeration': .65, 'hillshade-shadow-color': '#000', 'hillshade-highlight-color': '#3c3f4a', 'hillshade-accent-color': '#000', 'hillshade-illumination-direction': 335 } });
+    const firstSym = style.layers.findIndex(l => l.type === 'symbol');
+    const empty = { type: 'FeatureCollection', features: [] };
+    style.sources.runs = { type: 'geojson', data: empty };
+    style.sources.cur = { type: 'geojson', data: empty };
+    style.sources.head = { type: 'geojson', data: empty };
+    const w = (a, b) => ['interpolate', ['linear'], ['zoom'], 8, a, 15, b];
+    const lines = [
+      { id: 'runs-glow', type: 'line', source: 'runs', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ff3d00', 'line-opacity': .06, 'line-width': w(3, 14), 'line-blur': 6 } },
+      { id: 'runs-line', type: 'line', source: 'runs', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ff5a1f', 'line-opacity': .24, 'line-width': w(1.1, 3.4) } },
+      { id: 'cur-glow', type: 'line', source: 'cur', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ff6a2a', 'line-opacity': .35, 'line-width': w(5, 18), 'line-blur': 6 } },
+      { id: 'cur-line', type: 'line', source: 'cur', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffd9b0', 'line-opacity': .95, 'line-width': w(1.4, 3.6) } },
+      { id: 'head-glow', type: 'circle', source: 'head', paint: { 'circle-color': '#ff9a50', 'circle-radius': w(7, 20), 'circle-blur': 1, 'circle-opacity': .85, 'circle-pitch-alignment': 'map' } }
+    ];
+    style.layers.splice(firstSym < 0 ? style.layers.length : firstSym, 0, ...lines);
+    return style;
+  }
+  function mapBoxSize() { const [W, H] = size(); return [540, Math.round(540 * H / W)]; }
+  async function ensureMap() {
+    if (MP.ready || MP.failed) return;
+    if (MP.loading) return MP.loading;
+    MP.loading = (async () => {
+      try {
+        if (!window.maplibregl) throw new Error('pustaka peta tidak termuat');
+        const style = darken(await (await fetch(STYLE_URL)).json());
+        const box = MP.box = document.createElement('div');
+        const [bw, bh] = mapBoxSize();
+        box.style.cssText = `position:fixed;left:-10000px;top:0;width:${bw}px;height:${bh}px;pointer-events:none`;
+        document.body.appendChild(box);
+        const map = MP.map = new maplibregl.Map({ container: box, style, center: [106.8, -6.2], zoom: 10, pitch: 55, interactive: false, attributionControl: false, preserveDrawingBuffer: true, fadeDuration: 0, maxPitch: 80, pixelRatio: 1 });
+        await new Promise((ok, no) => { map.once('style.load', ok); setTimeout(() => no(new Error('peta tidak merespons')), 15000); });
+        map.on('render', () => { if (useMap() && !busy) repaintOnly(); });
+        MP.ready = true;
+      } catch (e) { MP.failed = true; say('Peta asli tidak bisa dimuat (' + e.message + '). Memakai grid polos. Buka lewat GitHub Pages atau laptop dengan internet.'); }
+    })();
+    await MP.loading; MP.loading = null;
+  }
+  function resizeMap() { if (MP.box) { const [bw, bh] = mapBoxSize(); MP.box.style.width = bw + 'px'; MP.box.style.height = bh + 'px'; MP.map.resize(); MP.fitKey = ''; } }
+  const lnglat = it => it.p.map(q => [q[1], q[0]]);
+  function fitZoom() {
+    const key = gen + '|' + size().join('x');
+    if (MP.fitKey === key) return MP.fit;
+    const b = new maplibregl.LngLatBounds();
+    for (const it of L.R) for (const q of it.p) b.extend([q[1], q[0]]);
+    const w = MP.box.clientWidth, h = MP.box.clientHeight;
+    const prev = [MP.map.getPitch(), MP.map.getBearing()];
+    MP.map.jumpTo({ pitch: 0, bearing: 0 });
+    const c = MP.map.cameraForBounds(b, { padding: { top: h * .3, bottom: h * .3, left: w * .12, right: w * .12 }, maxZoom: 16 });
+    MP.map.jumpTo({ pitch: prev[0], bearing: prev[1] });
+    MP.fit = c ? c.zoom : 11; MP.fitKey = key; return MP.fit;
+  }
+  function calc(t) {
+    const N = items.length, Dd = D(), intro = .5, hold = Math.min(3.5, Dd * .14), slot = (Dd - intro - hold) / N;
+    const x = (t - intro) / slot, fin = x >= N, started = x >= 0;
+    const idx = clamp(Math.floor(x), 0, N - 1), p = fin ? 1 : clamp(x - idx), cur = items[idx];
+    const doneItems = fin ? N : Math.max(0, Math.floor(x));
+    return { fin, started, p, cur, doneCells: doneItems >= N ? G : items[doneItems].g0, gr: fin ? G : started ? cur.g0 + (cur.p ? p : 0) : 0, tFin: fin ? (t - (Dd - hold)) / Math.max(.5, hold * .7) : 0 };
+  }
+  // pasang kamera dan data rute untuk waktu t; frame digambar saat peta selesai merender
+  function syncMap(t) {
+    if (!useMap() || !items.length) return;
+    layout();
+    const s = calc(t), R = L.R, sg = Math.max(1.5, R.length * .045), e = x => x * x * (3 - 2 * x);
+    let sw = 0, fa = 0, fo = 0;
+    for (let j = 0; j < R.length; j++) { const d = (j + .5 - s.gr) / sg, w = Math.exp(-d * d / 2); sw += w; fa += w * R[j].clat; fo += w * R[j].clng; }
+    let la = sw ? fa / sw : R[0].clat, lo = sw ? fo / sw : R[0].clng;
+    const open = e(clamp(s.gr / Math.max(2, R.length * .15)));
+    let zf = 1.2 - .45 * open, yaw = 18 * Math.sin(s.gr * .1) * open, pitch = 40 + 18 * open;
+    if (s.fin) { const q = e(clamp(s.tFin)); zf += (1.3 - zf) * q; yaw = yaw * (1 - q) + 8 * q; pitch += (46 - pitch) * q; la += (L.R.reduce((a, r) => a + r.clat, 0) / R.length - la) * q; lo += (L.R.reduce((a, r) => a + r.clng, 0) / R.length - lo) * q; }
+    const zoom = clamp(fitZoom() + Math.log2(1.2 / zf), 3, 16);
+    MP.map.jumpTo({ center: [lo, la], zoom, pitch, bearing: yaw });
+    if (MP.nDone !== s.doneCells || MP.gen !== gen) {
+      MP.nDone = s.doneCells; MP.gen = gen;
+      MP.map.getSource('runs').setData({ type: 'FeatureCollection', features: R.slice(0, s.doneCells).map(it => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: lnglat(it) } })) });
+    }
+    const cur = s.started && !s.fin && s.cur.p ? s.cur : null;
+    let line = [], head = [];
+    if (cur) {
+      const n = cur.p.length, pos = s.p * (n - 1), i0 = Math.floor(pos), f = pos - i0;
+      line = cur.p.slice(0, i0 + 1).map(q => [q[1], q[0]]);
+      const a = cur.p[i0], b = cur.p[Math.min(n - 1, i0 + 1)];
+      const hd = [a[1] + (b[1] - a[1]) * f, a[0] + (b[0] - a[0]) * f];
+      line.push(hd); head = [hd];
+    }
+    MP.map.getSource('cur').setData({ type: 'FeatureCollection', features: line.length > 1 ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } }] : [] });
+    MP.map.getSource('head').setData({ type: 'FeatureCollection', features: head.map(c => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: c } })) });
+    MP.map.triggerRepaint();
+  }
+  const settle = () => new Promise(ok => { const done = () => { clearTimeout(tm); MP.map.off('idle', done); ok(); }, tm = setTimeout(done, 6000); MP.map.once('idle', done); MP.map.triggerRepaint(); });
+  function repaintOnly() { const c = pv(); if (c) drawFrame(c.getContext('2d'), c.width, c.height, tNow); }
+
+  // ---------- pratinjau ----------
+  const pv = () => $('hCanvas');
+  function setPreviewSize() { const [W, H] = size(), c = pv(); c.width = 540; c.height = Math.round(540 * H / W); resizeMap(); }
+  function paint(t) { tNow = t; syncMap(t); const c = pv(); drawFrame(c.getContext('2d'), c.width, c.height, t); $('hSeek').value = clamp(t / D()) * 1000; }
+  function stopPlay() { playing = false; cancelAnimationFrame(raf); $('hPlay').textContent = 'Putar pratinjau'; }
+  function startPlay() {
+    if (!items.length) return;
+    if (tNow >= D() - .05) tNow = 0;
+    playing = true; $('hPlay').textContent = 'Berhenti';
+    const base = performance.now() - tNow * 1000;
+    const loop = () => {
+      if (!playing) return;
+      const t = (performance.now() - base) / 1000;
+      if (t >= D()) { paint(D()); stopPlay(); return; }
+      paint(t); raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+  }
+
+  // ---------- unduhan MP4 ----------
+  function setBusy(on) { busy = on; $('hRec').textContent = on ? 'Batalkan' : 'Unduh video MP4'; $('hPlay').disabled = $('hSeek').disabled = on; }
+  async function pickCodec(w, h, fps) {
+    if (!window.VideoEncoder || !window.Mp4Muxer) return null;
+    for (const [codec, mux] of [['avc1.64002a', 'avc'], ['avc1.4d002a', 'avc'], ['vp09.00.41.08', 'vp9']]) {
+      const config = { codec, width: w, height: h, bitrate: fps > 30 ? 16e6 : 10e6, framerate: fps };
+      if ((await VideoEncoder.isConfigSupported(config)).supported) return { config, mux };
+    }
+    return null;
+  }
+  async function exportMp4() {
+    if (!items.length) return;
+    const id = ++job, Dd = D(), fps = FPS(), [W, H] = size();
+    setBusy(true); stopPlay();
+    let encoder;
+    try {
+      const pick = await pickCodec(W, H, fps);
+      if (!pick) { say('Browser ini tidak mendukung pembuatan video frame demi frame. Pakai Chrome atau Edge terbaru.'); return; }
+      try { await Promise.all([document.fonts.load('800 40px Unbounded'), document.fonts.load('500 20px Inter')]); } catch {}
+      const mux = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), fastStart: 'in-memory', video: { codec: pick.mux, width: W, height: H } });
+      let failed = null;
+      encoder = new VideoEncoder({ output: (c, m) => mux.addVideoChunk(c, m), error: e => failed = e });
+      encoder.configure(pick.config);
+      const out = document.createElement('canvas'); out.width = W; out.height = H;
+      const g = out.getContext('2d'), frames = Math.round(Dd * fps), t00 = performance.now();
+      const mapOn = useMap();
+      if (mapOn) { MP.map.setPixelRatio(W / MP.box.clientWidth); MP.nDone = -1; syncMap(0); await settle(); }
+      for (let i = 0; i < frames; i++) {
+        if (job !== id) return;
+        if (failed) throw failed;
+        if (mapOn) { syncMap(i / fps); await settle(); }
+        drawFrame(g, W, H, i / fps);
+        const fr = new VideoFrame(out, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) });
+        encoder.encode(fr, { keyFrame: i % (fps * 2) === 0 }); fr.close();
+        while (encoder.encodeQueueSize > 4) await new Promise(ok => setTimeout(ok, 10));
+        if (i % 15 === 14) {
+          const left = (performance.now() - t00) / (i + 1) * (frames - i - 1) / 6e4;
+          $('hSeek').value = i / frames * 1000;
+          say(`Membuat video ${Math.round(i / frames * 100)}%, sisa sekitar ${Math.max(1, Math.ceil(left))} menit. Biarkan tab ini tetap terlihat.`);
+        }
+      }
+      await encoder.flush(); mux.finalize();
+      save(new Blob([mux.target.buffer], { type: 'video/mp4' }), 'peta-panas.mp4');
+      say('Video diunduh. Hasilnya tanpa suara; tambahkan musik di editor video atau aplikasi sosial media.');
+    } catch (e) { say('Gagal membuat video: ' + e.message); }
+    finally { if (encoder && encoder.state !== 'closed') try { encoder.close(); } catch {} if (MP.map) MP.map.setPixelRatio(1); setBusy(false); paint(0); }
+  }
+
+  // ---------- pemasangan ----------
+  function refresh() { if (busy) return; stopPlay(); prep(); setPreviewSize(); paint(0); }
+  function init() {
+    $('hYear').onchange = $('hTrim').onchange = refresh;
+    $('hShape').onchange = $('hDur').onchange = () => { setPreviewSize(); paint(Math.min(tNow, D())); };
+    $('hBg').onchange = () => { MP.failed = false; loadMap().then(() => paint(tNow)); paint(tNow); };
+    $('hName').oninput = () => { if (!playing && !busy) paint(tNow); };
+    for (const id of ['hDate', 'hBar', 'hGlow']) $(id).onchange = () => { if (!playing && !busy) paint(tNow); };
+    $('hPlay').onclick = () => playing ? stopPlay() : startPlay();
+    $('hSeek').oninput = () => { if (items.length) { stopPlay(); paint($('hSeek').value / 1000 * D()); } };
+    $('hRec').onclick = () => busy ? (job++, say('Dibatalkan.')) : exportMp4();
+    document.addEventListener('langchange', () => { if (ready && !busy) paint(tNow); });
+  }
+  function show(on) {
+    if (!on) { stopPlay(); return; }
+    if (!ready) { init(); ready = true; }
+    if (seen === activities) return;
+    seen = activities; stopPlay();
+    const ys = [...new Set(activities.filter(a => a.pts && a.pts.length > 1 && a.date && !isNaN(a.date)).map(a => a.date.getFullYear()))].sort((p, q) => q - p);
+    $('hYear').replaceChildren(...ys.map(y => new Option(String(y), y)), ...(ys.length > 1 ? [new Option('Semua tahun', 'all')] : []));
+    $('hYear').disabled = !ys.length;
+    for (const id of ['hPlay', 'hSeek', 'hRec']) $(id).disabled = !ys.length;
+    if (!ys.length) { items = []; say('Tidak ada lari ber-GPS pada data ini.'); return; }
+    refresh(); loadMap();
+  }
+  async function loadMap() {
+    if ($('hBg').value !== 'map') return;
+    say('Memuat peta gelap…');
+    await ensureMap();
+    if (!MP.failed) { resizeMap(); MP.nDone = -1; say(`${items.length} lari (${G} dengan rute) siap. Putar pratinjau, lalu unduh MP4.`); }
+    paint(tNow);
   }
   return { show };
 })();
@@ -5362,6 +6401,9 @@ window.trackPage = (() => {
       document.getElementById('viewCard').hidden = !['rute', 'kalender', 'teknik'].includes(hash);
       document.getElementById('viewFly').hidden = hash !== 'flyover';
       document.getElementById('viewTrack').hidden = hash !== 'track';
+      document.getElementById('viewRecap').hidden = hash !== 'recap';
+      document.getElementById('viewMosaic').hidden = hash !== 'mosaic';
+      document.getElementById('viewHeat').hidden = hash !== 'heat';
 
       document.querySelectorAll('nav button').forEach(btn => {
         btn.toggleAttribute('aria-current', btn.dataset.view === hash);
@@ -5369,6 +6411,9 @@ window.trackPage = (() => {
       refreshAll();
       window.extraPages.fly(hash === 'flyover');
       window.trackPage.show(hash === 'track');
+      window.recapPage.show(hash === 'recap');
+      window.mosaicPage.show(hash === 'mosaic');
+      window.heatPage.show(hash === 'heat');
     }
 
     document.querySelectorAll('nav button').forEach(btn => {
