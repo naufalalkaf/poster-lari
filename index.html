@@ -356,6 +356,7 @@
     <button type="button" data-view="analisis">Analisis</button>
     <button type="button" data-view="rute">Satu rute</button>
     <button type="button" data-view="kalender">Kalender</button>
+    <button type="button" data-view="langkah">Langkah</button>
     <button type="button" data-view="teknik">Teknik lari</button>
     <button type="button" data-view="flyover">Flyover 3D</button>
     <button type="button" data-view="track">Overlay rute</button>
@@ -645,6 +646,7 @@
     <section class="controls">
       <h1 id="cardTitle"></h1>
       <label>Tahun<select id="yearCard"></select></label>
+      <label id="dayCardWrap" hidden>Lihat langkah pada hari<select id="dayCard"></select></label>
       <div class="btn-row"><button type="button" id="saveCard" class="btn-primary">Unduh PNG</button></div>
       <p id="cardHelp"></p>
     </section>
@@ -841,7 +843,14 @@
       'TERJAUH': 'LONGEST', 'Terjauh': 'Longest', 'TITIK START': 'START POINTS', 'TOTAL DI RUTE INI': 'TOTAL ON THIS ROUTE',
       'TOTAL JARAK': 'TOTAL DISTANCE', 'WAKTU DI TIAP ZONA DETAK JANTUNG': 'TIME IN EACH HEART RATE ZONE',
       'WAKTU KONTAK TANAH': 'GROUND CONTACT TIME', 'WAKTU LARI': 'RUN TIME', 'Tanjakan Maks': 'Max Ascent',
-      'Rata-rata semua lari': 'Average of all runs', 'REKAP LARI': 'RUNNING RECAP', 'MOSAIK RUTE': 'ROUTE MOSAIC', 'PETA PANAS': 'HEAT MAP', 'JAM': 'HOURS', 'JEJAK': 'TRACKS', 'TANJAKAN (M)': 'ASCENT (M)', 'Stabil': 'Stable',
+      'Rata-rata semua lari': 'Average of all runs', 'REKAP LARI': 'RUNNING RECAP', 'MOSAIK RUTE': 'ROUTE MOSAIC', 'LANGKAH': 'STEPS', 'Kotak abu-abu berarti tidak ada data pada hari itu, bukan nol langkah. Penyebabnya tidak bisa dipastikan dari berkas. Total hanya menghitung hari yang tercatat.': 'Gray boxes mean no data on that day, not zero steps. The file does not say why. Totals only count recorded days.',
+      'Kotak dengan garis putih adalah hari yang belum penuh: datanya berhenti pada jam ekspor, jadi angkanya lebih kecil dari total hari itu.': 'Boxes with a white outline are incomplete days: the data stops at the export time, so the figure is lower than that day\'s total.', 'LANGKAH SAAT LARI': 'STEPS WHILE RUNNING', 'PERKIRAAN': 'ESTIMATED', 'LANGKAH SAAT LARI PER BULAN': 'RUNNING STEPS PER MONTH', 'LANGKAH TERBANYAK DALAM SATU LARI': 'MOST STEPS IN ONE RUN', 'LANGKAH HARIAN (GARMIN)': 'DAILY STEPS (GARMIN)', 'HARI TERCATAT': 'DAYS RECORDED', 'HARI ≥ 10.000': 'DAYS ≥ 10,000', 'langkah': 'steps', 'per hari': 'per day', 'per lari': 'per run', 'tidak ada data': 'no data',
+      'Belum ada lari dengan data langkah atau kadens pada periode ini.': 'No runs with step or cadence data in this period.',
+      'Jumlah langkah tercatat di data aktivitas.': 'Step counts are taken from the activity data.',
+      'Tanda ~ berarti perkiraan dari kadens dikali waktu bergerak. Tanpa tanda berarti jumlah langkah yang tercatat di data aktivitas.': 'A ~ means an estimate from cadence times moving time. No mark means the step count recorded in the activity data.',
+      'Langkah harian hanya tersedia dari ekspor akun Garmin (berkas UDSFile). Unggah ZIP Garmin untuk melihatnya.': 'Daily steps are only available from a Garmin account export (UDSFile). Upload the Garmin ZIP to see them.',
+      'Kotak abu-abu berarti tidak ada data pada hari itu (jam tidak dipakai atau belum tersinkron), bukan nol langkah. Total hanya menghitung hari yang tercatat, jadi sebenarnya bisa lebih tinggi.': 'Gray boxes mean no data that day (watch not worn or not synced), not zero steps. Totals only count recorded days, so the real figure may be higher.',
+      'Langkah saat lari dan langkah harian. Langkah harian hanya ada pada ekspor Garmin.': 'Steps while running and daily steps. Daily steps exist only in the Garmin export.', 'PETA PANAS': 'HEAT MAP', 'JAM': 'HOURS', 'JEJAK': 'TRACKS', 'TANJAKAN (M)': 'ASCENT (M)', 'Stabil': 'Stable',
       'Urut tanggal, kiri → kanan': 'By date, left → right', 'Urut jarak terjauh, kiri → kanan': 'By longest distance, left → right',
       'Race   ·   ★ Terjauh   ·   ⚡ Tercepat (≥3 km)': 'Race   ·   ★ Longest   ·   ⚡ Fastest (≥3 km)',
       'Menjaga Fondasi Aerobik': 'Maintaining Aerobic Base', 'Meningkatkan Kapasitas Aerobik': 'Improving Aerobic Capacity',
@@ -864,6 +873,7 @@
     const trend = t => t === 'sama dengan' ? 'the same as' : t.replace(/^naik (\S+) dari$/, 'up $1 from').replace(/^turun (\S+) dari$/, 'down $1 from');
     const trend2 = t => t === 'stabil dibanding' ? 'flat versus' : t.replace(/^naik (\S+) dibanding$/, 'up $1 versus').replace(/^turun (\S+) dibanding$/, 'down $1 versus');
     const R = [
+      [/^(\d+) hari tercatat$/, '$1 days recorded'],
       [/^Konsistensi: (\d+) dari (\d+) minggu tanpa lari sejak lari pertama di periode ini\.$/, 'Consistency: $1 of $2 weeks without a run since the first run in this period.'],
       [/^Bulan tertinggi: (.+), (\S+) km\.$/, 'Peak month: $1, $2 km.'],
       [/^Volume 3 bulan penuh terakhir rata-rata (\S+) km per bulan, (.+) 3 bulan sebelumnya\.$/, (m, a, t) => `Volume over the last 3 full months averaged ${a} km per month, ${trend(t)} the previous 3 months.`],
@@ -1107,7 +1117,75 @@ function formCard(L,y,now){
 }
 
 
+function stepsCard(L,y,now){
+  const est=a=>a.steps?{n:Math.round(a.steps),e:0}:(a.cad&&a.time?{n:Math.round(a.cad*a.time/60),e:1}:null);
+  const R=L.map(a=>({a,s:est(a)})).filter(x=>x.s), runSteps=R.reduce((t,x)=>t+x.s.n,0), nEst=R.filter(x=>x.s.e).length;
+  const all=window.garminDailySteps||{}, key=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const days=Object.entries(all).map(([k,v])=>({d:new Date(+k.slice(0,4),+k.slice(5,7)-1,+k.slice(8,10)),v})).filter(x=>y==='all'||x.d.getFullYear()===+y).sort((p,q)=>p.d-q.d);
+  const M=monthly(L,y,now), has=days.length>0;
+  const first=y==='all'?(days[0]?.d||L[0]?.date||now):new Date(+y,0,1);
+  const last=y==='all'?(days.length?days[days.length-1].d:now):(+y===now.getFullYear()?now:new Date(+y,11,31));
+  const w0=weekNo(first), n=Math.max(1,weekNo(last)-w0+1), s=Math.max(6,Math.min(20,Math.floor(992/n))), calH=7*s+30;
+  const dayKey=window.stepsDay||'', dayRuns=dayKey?R.filter(x=>`${x.a.date.getFullYear()}-${String(x.a.date.getMonth()+1).padStart(2,'0')}-${String(x.a.date.getDate()).padStart(2,'0')}`===dayKey):[];
+  const dayH=dayKey?150+Math.max(1,dayRuns.length)*46:0, off=dayH;
+  const partial=window.garminPartialDays||{};
+  const tileRows=Math.ceil(M.length/4), calTop=1250+off, tilesTop=calTop+calH+50, H=has?tilesTop+tileRows*112+130:1500+off;
+  begin('LANGKAH',y,Math.max(1920,H));
+  figures([['LANGKAH SAAT LARI',R.length?nf(runSteps):'–',''],['LARI TERUKUR',String(R.length),`dari ${L.length}`],['RATA-RATA',R.length?nf(runSteps/R.length):'–','per lari'],['PERKIRAAN',String(nEst),'lari']],260);
+  text('LANGKAH SAAT LARI PER BULAN',44,400,13,MUT,{w:700,ls:2});
+  const ms=M.map(m=>R.filter(x=>x.a.date.getFullYear()===m.d.getFullYear()&&x.a.date.getMonth()===m.d.getMonth()).reduce((t,x)=>t+x.s.n,0)), mx=Math.max(1,...ms), slot=890/M.length, bw=Math.min(60,slot*.66);
+  M.forEach((m,i)=>{const x=138+slot*(i+.5), h=ms[i]/mx*190;
+    g.fillStyle=ms[i]?ACC:'#222226';g.fillRect(x-bw/2,ms[i]?650-h:646,bw,ms[i]?h:4);
+    if(M.length<=18)text(nf(ms[i]),x,(ms[i]?650-h:646)-8,M.length>12?11:14,ms[i]?FG:MUT,{align:'center',w:600});
+    if(i%Math.ceil(M.length/12)===0)text(m.d.toLocaleDateString(I18N.loc(),{month:'short'}),x,676,14,MUT,{align:'center'});
+  });
+  text('LANGKAH TERBANYAK DALAM SATU LARI',44,760,13,MUT,{w:700,ls:2});
+  const top=[...R].sort((p,q)=>q.s.n-p.s.n).slice(0,5);
+  if(!top.length)wrap('Belum ada lari dengan data langkah atau kadens pada periode ini.',44,810,992,20,MUT);
+  top.forEach((x,i)=>{const ty=808+i*46;
+    text(`${short(x.a.date)} · ${nf(x.a.dist/1000,1)} km`,44,ty+26,19,FG,{w:500});
+    text((x.s.e?'~':'')+nf(x.s.n),1036,ty+26,22,i?FG:ACC,{w:700,align:'right',head:1});g.fillStyle='#26262a';g.fillRect(44,ty+38,992,1);});
+  wrap(nEst?`Tanda ~ berarti perkiraan dari kadens dikali waktu bergerak. Tanpa tanda berarti jumlah langkah yang tercatat di data aktivitas.`:'Jumlah langkah tercatat di data aktivitas.',44,1070,992,18,MUT);
+  if(dayKey){
+    const dd=new Date(+dayKey.slice(0,4),+dayKey.slice(5,7)-1,+dayKey.slice(8,10)), dv=all[dayKey], rs=dayRuns.reduce((t,x)=>t+x.s.n,0);
+    text(I18N.L('HARI TERPILIH','SELECTED DAY')+' · '+short(dd).toUpperCase(),44,1130,13,MUT,{w:700,ls:2});
+    if(!dayRuns.length)text(I18N.L('Tidak ada lari dengan data langkah pada hari ini.','No run with step data on this day.'),44,1180,19,MUT);
+    dayRuns.forEach((x,i)=>{const ty=1150+i*46;
+      text(`${nf(x.a.dist/1000,1)} km · ${paceTxt(x.a.time,x.a.dist)} /km`,44,ty+26,19,FG,{w:500});
+      text((x.s.e?'~':'')+nf(x.s.n),1036,ty+26,22,ACC,{w:700,align:'right',head:1});g.fillStyle='#26262a';g.fillRect(44,ty+38,992,1);});
+    const ey=1150+Math.max(1,dayRuns.length)*46+24;
+    text(dv===undefined?I18N.L('Langkah seharian: tidak ada data Garmin pada hari ini.','Steps for the whole day: no Garmin data for this day.'):I18N.L(`Langkah seharian (Garmin): ${nf(dv)}. Lari menyumbang ${nf(rs)}, sekitar ${dv?Math.round(rs/dv*100):0}%.`,`Steps for the whole day (Garmin): ${nf(dv)}. Running accounts for ${nf(rs)}, about ${dv?Math.round(rs/dv*100):0}%.`),44,ey,18,MUT);
+  }
+  text('LANGKAH HARIAN (GARMIN)',44,1150+off,13,MUT,{w:700,ls:2});
+  if(!has){wrap('Langkah harian hanya tersedia dari ekspor akun Garmin (berkas UDSFile). Unggah ZIP Garmin untuk melihatnya.',44,1200+off,992,21,MUT);return}
+  const sum=days.reduce((t,x)=>t+x.v,0), d10=days.filter(x=>x.v>=10000).length, sorted=days.map(x=>x.v).sort((p,q)=>p-q), p95=Math.max(1,sorted[Math.floor(sorted.length*.95)]||1);
+  const fy=1190+off, fig=[['TOTAL',nf(sum),'langkah'],['HARI TERCATAT',String(days.length),''],['RATA-RATA',nf(sum/days.length),'per hari'],['HARI ≥ 10.000',String(d10),'hari']];
+  fig.forEach(([label,v,u],i)=>{const x=44+i*254;text(label,x,fy,13,MUT,{w:700,ls:2});const w=text(v,x+0,fy+40,30,i?FG:ACC,{w:700,head:1});text(u,x+w+8,fy+40,15,'#a3a3aa',{w:600})});
+  const byKey=new Map(days.map(x=>[key(x.d),x.v]));
+  const ox=44+(992-n*s)/2;
+  for(let w=0;w<n;w++)for(let r=0;r<7;r++){
+    const d=new Date(((w0+w)*7-3+r)*864e5), dd=new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate());
+    if(dd<first||dd>last)continue;
+    const v=byKey.get(key(dd)), x=ox+w*s, yy=calTop+22+r*s;
+    g.fillStyle=v===undefined?'#1a1a1d':ACC;g.globalAlpha=v===undefined?1:.25+.75*Math.min(1,v/p95);g.fillRect(x+1,yy+1,s-2,s-2);g.globalAlpha=1;
+    if(partial[key(dd)]){g.strokeStyle=FG;g.lineWidth=1.5;g.strokeRect(x+1.5,yy+1.5,s-3,s-3)}
+    if(dayKey&&key(dd)===dayKey){g.strokeStyle='#fff';g.lineWidth=2;g.strokeRect(x-1,yy-1,s+2,s+2)}
+  }
+  let lastM=-1;for(let w=0;w<n;w++){const d=new Date(((w0+w)*7-3)*864e5);if(d.getUTCMonth()!==lastM&&d.getUTCDate()<=7){lastM=d.getUTCMonth();text(d.toLocaleDateString(I18N.loc(),{month:'short',timeZone:'UTC'}),ox+w*s,calTop+14,12,MUT,{w:600})}}
+  M.forEach((m,i)=>{
+    const x=44+(i%4)*254, ty=tilesTop+Math.floor(i/4)*112, dm=days.filter(q=>q.d.getFullYear()===m.d.getFullYear()&&q.d.getMonth()===m.d.getMonth()), tot=dm.reduce((t,q)=>t+q.v,0);
+    g.fillStyle='#17171a';g.fillRect(x,ty,238,98);
+    text(m.d.toLocaleDateString(I18N.loc(),{month:'long',year:'numeric'}),x+14,ty+26,14,MUT,{w:600});
+    text(nf(tot),x+14,ty+64,26,tot?FG:MUT,{w:700,head:1});
+    text(dm.length?`${dm.length} hari tercatat`:'tidak ada data',x+14,ty+86,13,MUT);
+  });
+  let ny=wrap('Kotak abu-abu berarti tidak ada data pada hari itu, bukan nol langkah. Penyebabnya tidak bisa dipastikan dari berkas. Total hanya menghitung hari yang tercatat.',44,tilesTop+tileRows*112+30,992,18,MUT);
+  const pk=Object.keys(partial).filter(k=>byKey.has(k));
+  if(pk.length)wrap('Kotak dengan garis putih adalah hari yang belum penuh: datanya berhenti pada jam ekspor, jadi angkanya lebih kecil dari total hari itu.',44,ny+4,992,18,MUT);
+}
+
     const PAGES = {
+      langkah: ['Langkah', stepsCard, 'Langkah saat lari dan langkah harian. Langkah harian hanya ada pada ekspor Garmin.'],
       rute: ['Satu rute', routeCard, 'Rute yang paling sering dilalui dipilih otomatis. Pemotongan awal dan akhir rute mengikuti halaman Poster.'],
       kalender: ['Kalender', calendarCard, 'Satu kotak satu minggu, dihitung dari Senin sampai Minggu.'],
       teknik: ['Teknik lari', formCard, 'Cadence dan panjang langkah berubah mengikuti kecepatan. Kenaikannya belum tentu berarti teknik membaik.']
@@ -1125,8 +1203,22 @@ function formCard(L,y,now){
         stride: a.strideLength,
         zones: a.hrZones && a.hrZones.some(v => v) ? [0, ...a.hrZones] : null
       }));
+      const wrapDay = $('dayCardWrap');
+      if (page === 'langkah') {
+        const keyOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const counts = new Map();
+        for (const a of runs) if (a.steps || (a.cad && a.time)) counts.set(keyOf(a.date), (counts.get(keyOf(a.date)) || 0) + 1);
+        const keep = $('dayCard').value;
+        const opts = [new Option('Ringkasan saja', '')];
+        for (const k of [...counts.keys()].sort().reverse()) opts.push(new Option(`${new Date(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10)).toLocaleDateString("id-ID", { day: 'numeric', month: 'short', year: 'numeric' })}${counts.get(k) > 1 ? ` (${counts.get(k)} lari)` : ''}`, k));
+        $('dayCard').replaceChildren(...opts);
+        $('dayCard').value = counts.has(keep) ? keep : '';
+        window.stepsDay = $('dayCard').value;
+        wrapDay.hidden = false;
+      } else { window.stepsDay = ''; wrapDay.hidden = true; }
       draw(runs, dom.year.value, new Date());
     }
+    $('dayCard').addEventListener('change', () => card(currentPage()));
     $('saveCard').addEventListener('click', () => {
       const yr = dom.year.value === 'all' ? 'semua-tahun' : dom.year.value;
       triggerCanvasDownload($('cardCanvas'), `${currentPage()}-lari-${yr}.png`);
@@ -2980,6 +3072,8 @@ window.heatPage = (() => {
       return {
         sources: new Set(),
         vo2MaxSeries: [],
+        dailySteps: {},
+        partialDays: {},
         racePredictions: [],
         personalRecords: [],
         fitnessAge: null,
@@ -2991,6 +3085,8 @@ window.heatPage = (() => {
 
     let activities = [];
     let extraData = createEmptyExtraData();
+    Object.defineProperty(window, 'garminDailySteps', { get: () => (extraData && extraData.dailySteps) || {} });
+    Object.defineProperty(window, 'garminPartialDays', { get: () => (extraData && extraData.partialDays) || {} });
     let isDemoData = true;
     let renderedCells = [];
     let renderedRadarDots = [];
@@ -3557,6 +3653,18 @@ window.heatPage = (() => {
               });
               if (item.locationName && !extra.detectedLocation) {
                 extra.detectedLocation = item.locationName;
+              }
+            }
+          }).catch(() => {}));
+        } else if (/UDSFile_.*\.json$/i.test(entryName)) {
+          tasks.push(entry.asyncText().then(txt => {
+            const arr = JSON.parse(txt);
+            if (!Array.isArray(arr)) return;
+            for (const row of arr) {
+              const n = Number(row.totalSteps);
+              if (row.calendarDate && Number.isFinite(n) && n >= 0) {
+                extra.dailySteps[row.calendarDate] = Math.max(n, extra.dailySteps[row.calendarDate] || 0);
+                if (Number(row.durationInMilliseconds) > 0 && Number(row.durationInMilliseconds) < 86000000) extra.partialDays[row.calendarDate] = true;
               }
             }
           }).catch(() => {}));
@@ -6398,7 +6506,7 @@ window.heatPage = (() => {
       dom.viewAmPm.hidden = hash !== 'ampm';
       dom.viewJejak.hidden = hash !== 'jejak';
       dom.viewAnalysis.hidden = hash !== 'analisis';
-      document.getElementById('viewCard').hidden = !['rute', 'kalender', 'teknik'].includes(hash);
+      document.getElementById('viewCard').hidden = !['rute', 'kalender', 'teknik', 'langkah'].includes(hash);
       document.getElementById('viewFly').hidden = hash !== 'flyover';
       document.getElementById('viewTrack').hidden = hash !== 'track';
       document.getElementById('viewRecap').hidden = hash !== 'recap';
