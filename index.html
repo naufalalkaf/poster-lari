@@ -363,6 +363,7 @@
     <button type="button" data-view="recap">Rekap animasi</button>
     <button type="button" data-view="mosaic">Mosaik rute</button>
     <button type="button" data-view="heat">Peta panas</button>
+    <button type="button" data-view="share">Kartu bagikan</button>
     <label class="nav-lang">Bahasa gambar <select id="lang" aria-label="Bahasa teks pada gambar dan video"><option value="id">Indonesia</option><option value="en">English</option></select></label>
     <span id="sourceBadge" class="nav-pill-info">Mode: Data Contoh</span>
   </nav>
@@ -798,6 +799,27 @@
     <div class="preview-wrap"><canvas id="hCanvas" width="540" height="960" aria-label="Pratinjau peta panas"></canvas></div>
   </main>
 
+  <main id="viewShare" hidden>
+    <section class="controls">
+      <h1>Kartu bagikan lari</h1>
+      <p>Satu lari menjadi beberapa gambar statistik dan rute, siap ditempel di atas foto atau video Anda di aplikasi mana pun.</p>
+      <label>Pilih lari<select id="sPick" disabled></select></label>
+      <label>Latar<select id="sBg"><option value="clear" selected>Transparan (ditempel di atas foto)</option><option value="dark">Gelap polos</option><option value="map">Peta asli, digelapkan (butuh internet)</option></select></label>
+      <label>Tulisan atas<select id="sBrand"><option value="who" selected>Nama akun dari kolom nama</option><option value="fixed">Judul tetap</option><option value="none">Tanpa tulisan</option></select></label>
+      <label>Judul tetap<input id="sText" value="LARI SAYA" maxlength="24"></label>
+      <label>Sembunyikan awal dan akhir rute<select id="sTrim"><option value="0">Tidak</option><option value="200" selected>200 m</option><option value="500">500 m</option><option value="1000">1 km</option></select></label>
+      <div class="btn-row"><button type="button" id="sAll" class="btn-primary" disabled>Unduh semua PNG</button></div>
+      <p id="sStatus" role="status"></p>
+    </section>
+    <div id="sGrid" class="share-grid"></div>
+  </main>
+  <style>
+    .share-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; align-content: start; min-width: 0; }
+    .share-item { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+    .share-item canvas { width: 100%; height: auto; aspect-ratio: 9 / 16; border-radius: 10px; background: repeating-conic-gradient(#3a3a3d 0% 25%, #2a2a2d 0% 50%) 0 0 / 16px 16px; }
+    .share-item button { width: 100%; }
+    .share-grid { flex: 1 1 420px; }
+  </style>
   <div id="tooltip" class="tooltip" hidden></div>
 
 
@@ -2920,6 +2942,180 @@ window.heatPage = (() => {
     await ensureMap();
     if (!MP.failed) { resizeMap(); MP.nDone = -1; say(`${items.length} lari (${G} dengan rute) siap. Putar pratinjau, lalu unduh MP4.`); }
     paint(tNow);
+  }
+  return { show, darken, STYLE_URL };
+})();
+  </script>
+  <script>
+window.sharePage = (() => {
+  const $ = id => document.getElementById(id);
+  const ACC = '#ff5a1f', W = 1080, H = 1920;
+  let list = [], seen = null, ready = false, token = 0, cvs = [], MP = null;
+  const say = s => { $('sStatus').textContent = s; };
+  const loc = () => I18N.loc();
+  const L = (a, b) => I18N.L(a, b);
+  const num = (n, d = 0) => d ? I18N.num(n, d) : Math.round(n).toLocaleString(loc());
+  const hm = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = Math.round(s % 60); return h ? L(`${h} j ${m} mnt`, `${h}h ${m}min`) : L(`${m} mnt ${x} dtk`, `${m}min ${x}s`); };
+  const pace = (t, d) => { const s = t / (d / 1000), m = Math.floor(s / 60), x = Math.round(s % 60); return `${m}:${String(x === 60 ? 0 : x).padStart(2, '0')}`; };
+
+  function stats(a) {
+    const o = [{ l: L('Jarak', 'Distance'), v: num(a.dist / 1000, 2), u: 'km' }];
+    if (a.asc > 0) o.push({ l: L('Kenaikan elev.', 'Elev. gain'), v: num(a.asc), u: 'm' });
+    if (a.time > 0 && !a.noTime) o.push({ l: L('Waktu', 'Time'), v: hm(a.time), u: '' });
+    if (a.steps > 0) o.push({ l: L('Langkah', 'Steps'), v: num(a.steps), u: '' });
+    if (a.time > 0 && !a.noTime && a.dist > 0) o.push({ l: 'Pace', v: pace(a.time, a.dist), u: '/km' });
+    if (a.hr > 0) o.push({ l: L('Detak jantung rata-rata', 'Avg heart rate'), v: String(Math.round(a.hr)), u: 'bpm' });
+    return o;
+  }
+  const brandText = () => { const m = $('sBrand').value; if (m === 'none') return ''; if (m === 'fixed') return $('sText').value.trim(); const h = ($('handle') || {}).value || ''; return h === '@namaanda' ? '' : h.trim(); };
+
+  // ---------- rute ----------
+  function thin(p, max = 800) { if (p.length <= max) return p; const o = [], st = (p.length - 1) / (max - 1); for (let i = 0; i < max; i++) o.push(p[Math.round(i * st)]); return o; }
+  function fit(p, b) {
+    let la0 = 90, la1 = -90, lo0 = 180, lo1 = -180;
+    for (const q of p) { la0 = Math.min(la0, q[0]); la1 = Math.max(la1, q[0]); lo0 = Math.min(lo0, q[1]); lo1 = Math.max(lo1, q[1]); }
+    const kx = Math.cos((la0 + la1) / 2 * Math.PI / 180), bw = Math.max(1e-7, (lo1 - lo0) * kx), bh = Math.max(1e-7, la1 - la0);
+    const sc = Math.min(b.w / bw, b.h / bh), ox = b.x + (b.w - bw * sc) / 2, oy = b.y + (b.h - bh * sc) / 2;
+    return p.map(q => [ox + (q[1] - lo0) * kx * sc, oy + (la1 - q[0]) * sc]);
+  }
+  function drawRoute(g, xy, lw = 8) {
+    g.save(); g.lineJoin = 'round'; g.lineCap = 'round';
+    g.beginPath(); xy.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]));
+    g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 10; g.strokeStyle = ACC; g.lineWidth = lw; g.stroke();
+    g.restore();
+  }
+
+  // ---------- peta gelap (opsional) ----------
+  async function ensureMap() {
+    if (MP) return MP.ok ? MP : null;
+    MP = { ok: false };
+    try {
+      if (!window.maplibregl || !window.heatPage) throw new Error('pustaka peta tidak termuat');
+      const style = window.heatPage.darken(await (await fetch(window.heatPage.STYLE_URL)).json());
+      const box = document.createElement('div'); box.style.cssText = `position:fixed;left:-12000px;top:0;width:${W}px;height:${H}px;pointer-events:none`;
+      document.body.appendChild(box);
+      const map = new maplibregl.Map({ container: box, style, center: [106.8, -6.2], zoom: 10, interactive: false, attributionControl: false, preserveDrawingBuffer: true, fadeDuration: 0, pixelRatio: 1 });
+      await new Promise((ok, no) => { map.once('style.load', ok); setTimeout(() => no(new Error('peta tidak merespons')), 15000); });
+      for (const id of ['runs-glow', 'runs-line', 'cur-glow', 'cur-line', 'head-glow']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none');
+      Object.assign(MP, { ok: true, map });
+    } catch (e) { MP.err = e.message; }
+    return MP.ok ? MP : null;
+  }
+  async function mapShot(p, b) {
+    const m = await ensureMap(); if (!m) return null;
+    const bounds = new maplibregl.LngLatBounds(); for (const q of p) bounds.extend([q[1], q[0]]);
+    m.map.fitBounds(bounds, { padding: { top: b.y, bottom: H - b.y - b.h, left: b.x, right: W - b.x - b.w }, animate: false, maxZoom: 17, bearing: 0, pitch: 0 });
+    await new Promise(ok => { const t = setTimeout(ok, 9000); m.map.once('idle', () => { clearTimeout(t); ok(); }); m.map.triggerRepaint(); });
+    const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').drawImage(m.map.getCanvas(), 0, 0, W, H);
+    return { img: c, xy: p.map(q => { const r = m.map.project([q[1], q[0]]); return [r.x, r.y]; }) };
+  }
+
+  // ---------- teks ----------
+  const F = (w, px, fam = 'Inter') => `${w} ${px}px ${fam}, system-ui, sans-serif`;
+  function shadow(g, on) { g.shadowColor = on ? 'rgba(0,0,0,.55)' : 'transparent'; g.shadowBlur = on ? 10 : 0; }
+  function stat(g, s, x, y, vs, ls, align = 'left', gap = 14) {
+    g.textAlign = align; g.fillStyle = 'rgba(255,255,255,.82)'; g.font = F(600, ls); g.letterSpacing = `${ls * .1}px`; g.fillText(s.l.toUpperCase(), x, y); g.letterSpacing = '0px';
+    g.font = F(800, vs, 'Unbounded'); const vw = g.measureText(s.v).width, vy = y + gap + vs * .95;
+    g.font = F(700, vs * .42, 'Unbounded'); const un = s.u ? ' ' + s.u : '', uw = g.measureText(un).width, tot = vw + uw;
+    const sx = align === 'center' ? x - tot / 2 : align === 'right' ? x - tot : x;
+    g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = F(800, vs, 'Unbounded'); g.fillText(s.v, sx, vy);
+    if (un) { g.font = F(700, vs * .42, 'Unbounded'); g.fillStyle = 'rgba(255,255,255,.85)'; g.fillText(un, sx + vw, vy); }
+    g.textAlign = 'left'; return vy;
+  }
+  function brand(g, txt, y = 110, align = 'center') {
+    if (!txt) return; g.textAlign = align; g.fillStyle = '#fff'; g.font = F(800, 30, 'Unbounded'); g.letterSpacing = '4px';
+    g.fillText(txt.toUpperCase(), align === 'center' ? W / 2 : 55, y); g.letterSpacing = '0px'; g.textAlign = 'left';
+  }
+
+  // ---------- template ----------
+  const T = [
+    { id: 'tumpuk', name: 'Tumpuk di tengah', box: { x: 230, y: 360, w: 620, h: 1200 }, draw(g, S, a, br) {
+      brand(g, br, 110); const n = Math.min(5, S.length), step = 165, y0 = 960 - n * step / 2 + 20;
+      S.slice(0, n).forEach((s, i) => stat(g, s, W / 2, y0 + i * step, 58, 22, 'center'));
+    } },
+    { id: 'tiga', name: 'Rute dan tiga angka', box: { x: 120, y: 240, w: 840, h: 1080 }, draw(g, S, a, br) {
+      brand(g, br, 110); const c = S.slice(0, 3), cw = (W - 110) / 3;
+      c.forEach((s, i) => stat(g, s, 55 + cw * (i + .5), 1500, i === 2 && s.v.length > 8 ? 44 : 60, 22, 'center'));
+    } },
+    { id: 'daftar', name: 'Rute atas, daftar bawah', box: { x: 120, y: 200, w: 840, h: 900 }, draw(g, S, a, br) {
+      brand(g, br, 110, 'left'); S.slice(0, 6).forEach((s, i) => stat(g, s, 55 + (i % 2) * 500, 1240 + Math.floor(i / 2) * 200, 52, 20));
+    } },
+    { id: 'samping', name: 'Rute kiri, angka kanan', box: { x: 55, y: 300, w: 480, h: 1320 }, draw(g, S, a, br) {
+      brand(g, br, 110, 'left'); S.slice(0, 5).forEach((s, i) => stat(g, s, 590, 500 + i * 215, 50, 20));
+    } },
+    { id: 'tegak', name: 'Garis tegak di tepi', box: { x: 80, y: 200, w: 620, h: 1500 }, draw(g, S, a, br) {
+      brand(g, br, 110, 'left'); g.save(); g.rotate(-Math.PI / 2); g.textAlign = 'left';
+      S.slice(0, 4).forEach((s, i) => { const x = 1015 - i * 78; g.save(); g.translate(0, 0); g.fillStyle = 'rgba(255,255,255,.8)'; g.font = F(600, 24);
+        const txt = `${s.l.toUpperCase()}  `; g.fillText(txt, -1700, x); const w = g.measureText(txt).width; g.fillStyle = '#fff'; g.font = F(800, 40, 'Unbounded'); g.fillText(`${s.v}${s.u ? ' ' + s.u : ''}`, -1700 + w, x); g.restore(); });
+      g.restore();
+    } },
+    { id: 'kartu', name: 'Rute dan kartu bawah', box: { x: 120, y: 190, w: 840, h: 1000 }, draw(g, S, a, br) {
+      brand(g, br, 110); g.save(); shadow(g, false); g.fillStyle = 'rgba(10,10,12,.78)'; g.beginPath(); g.roundRect(55, 1360, W - 110, 470, 34); g.fill(); g.restore();
+      g.fillStyle = '#fff'; g.font = F(800, 44, 'Unbounded'); let t = a.name || L('Lari', 'Run'); while (g.measureText(t).width > W - 190 && t.length > 4) t = t.slice(0, -2);
+      g.fillText(t === (a.name || L('Lari', 'Run')) ? t : t + '…', 95, 1440);
+      g.fillStyle = 'rgba(255,255,255,.65)'; g.font = F(500, 24); g.fillText(a.date.toLocaleDateString(loc(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), 95, 1482);
+      const c = S.slice(0, 3), cw = (W - 190) / 3; c.forEach((s, i) => stat(g, s, 95 + cw * i, 1550, 44, 18));
+    } }
+  ];
+
+  async function render(tp, a, p, mode, k) {
+    const c = cvs[k]; const g = c.getContext('2d'); g.clearRect(0, 0, W, H);
+    let xy = null, usedMap = false;
+    if (mode === 'map') { const r = await mapShot(p, tp.box); if (r) { g.drawImage(r.img, 0, 0); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, 0, W, H); xy = r.xy; usedMap = true; } }
+    if (mode === 'dark' && !usedMap) { g.fillStyle = '#0b0b0c'; g.fillRect(0, 0, W, H); }
+    if (!xy) xy = fit(p, tp.box);
+    drawRoute(g, xy, 8);
+    g.save(); shadow(g, mode === 'clear' || usedMap); tp.draw(g, stats(a), a, brandText()); g.restore();
+    if (usedMap) { g.font = F(400, 18); g.fillStyle = 'rgba(255,255,255,.4)'; g.fillText('© OpenStreetMap · OpenFreeMap', 55, H - 40); }
+    return usedMap;
+  }
+  async function redraw() {
+    const a = list[+$('sPick').value]; if (!a) return;
+    const id = ++token, mode = $('sBg').value;
+    const p = thin(trimRouteEndpoints(a.pts, +$('sTrim').value));
+    if (p.length < 2) { say('Rute ini terlalu pendek setelah awal dan akhir disembunyikan.'); return; }
+    try { await Promise.all([document.fonts.load('800 40px Unbounded'), document.fonts.load('600 20px Inter')]); } catch {}
+    say(mode === 'map' ? 'Memuat peta gelap untuk tiap gambar…' : 'Menggambar…');
+    let fell = false;
+    for (let i = 0; i < T.length; i++) {
+      if (id !== token) return;
+      const used = await render(T[i], a, p, mode, i);
+      if (mode === 'map' && !used) fell = true;
+    }
+    if (id !== token) return;
+    say(fell ? `Peta tidak bisa dimuat${MP && MP.err ? ' (' + MP.err + ')' : ''}. Gambar memakai latar transparan. Buka lewat GitHub Pages atau laptop dengan internet.` : `${T.length} gambar siap. Unduh satu per satu atau semuanya.`);
+    $('sAll').disabled = false;
+  }
+  const save = (k, name) => new Promise(ok => cvs[k].toBlob(b => { const u = document.createElement('a'); u.href = URL.createObjectURL(b); u.download = name; u.click(); setTimeout(() => { URL.revokeObjectURL(u.href); ok(); }, 600); }, 'image/png'));
+  const fname = (k) => { const a = list[+$('sPick').value], d = a.date; return `kartu-lari-${T[k].id}-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.png`; };
+
+  function build() {
+    const grid = $('sGrid'); grid.replaceChildren(); cvs = [];
+    T.forEach((tp, k) => {
+      const item = document.createElement('div'); item.className = 'share-item';
+      const c = document.createElement('canvas'); c.width = W; c.height = H; c.setAttribute('aria-label', 'Kartu: ' + tp.name); cvs.push(c);
+      const cap = document.createElement('div'); cap.textContent = tp.name; cap.style.fontSize = '13px';
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Unduh PNG'; b.onclick = () => save(k, fname(k));
+      item.append(c, cap, b); grid.appendChild(item);
+    });
+  }
+  function init() {
+    build();
+    for (const id of ['sPick', 'sBg', 'sBrand', 'sTrim']) $(id).onchange = redraw;
+    $('sText').oninput = () => { if ($('sBrand').value === 'fixed') redraw(); };
+    $('sAll').onclick = async () => { $('sAll').disabled = true; for (let k = 0; k < T.length; k++) await save(k, fname(k)); $('sAll').disabled = false; say('Semua gambar diunduh. Jika browser hanya mengunduh sebagian, izinkan unduhan ganda untuk situs ini.'); };
+    document.addEventListener('langchange', () => { if (ready && seen) redraw(); });
+  }
+  function show(on) {
+    if (!on) return;
+    if (!ready) { init(); ready = true; }
+    if (seen === activities) return;
+    seen = activities;
+    list = activities.filter(a => a.pts && a.pts.length > 1 && a.date && !isNaN(a.date)).reverse();
+    $('sPick').replaceChildren(...list.map((a, i) => new Option(`${a.date.toLocaleDateString(I18N.loc())} · ${(a.dist / 1000).toLocaleString(I18N.loc(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km · ${a.name || 'Lari'}`, i)));
+    $('sPick').disabled = !list.length;
+    if (!list.length) { say('Tidak ada lari ber-GPS pada data ini.'); return; }
+    redraw();
   }
   return { show };
 })();
@@ -6512,6 +6708,7 @@ window.heatPage = (() => {
       document.getElementById('viewRecap').hidden = hash !== 'recap';
       document.getElementById('viewMosaic').hidden = hash !== 'mosaic';
       document.getElementById('viewHeat').hidden = hash !== 'heat';
+      document.getElementById('viewShare').hidden = hash !== 'share';
 
       document.querySelectorAll('nav button').forEach(btn => {
         btn.toggleAttribute('aria-current', btn.dataset.view === hash);
@@ -6522,6 +6719,7 @@ window.heatPage = (() => {
       window.recapPage.show(hash === 'recap');
       window.mosaicPage.show(hash === 'mosaic');
       window.heatPage.show(hash === 'heat');
+      window.sharePage.show(hash === 'share');
     }
 
     document.querySelectorAll('nav button').forEach(btn => {
