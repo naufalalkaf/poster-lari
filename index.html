@@ -399,6 +399,11 @@
         </label>
       </div>
 
+      <label>
+        Jenis aktivitas
+        <select id="kindFilter"><option value="run">Lari</option></select>
+      </label>
+
       <div class="grid-2">
         <label>
           Tahun
@@ -865,7 +870,7 @@
       'PR · TERJAUH': 'PR · LONGEST', 'PR · TANJAKAN MAKS': 'PR · MAX ASCENT', 'RATA-RATA': 'AVERAGE', 'RATA-RATA JARAK': 'AVG DISTANCE',
       'TERJAUH': 'LONGEST', 'Terjauh': 'Longest', 'TITIK START': 'START POINTS', 'TOTAL DI RUTE INI': 'TOTAL ON THIS ROUTE',
       'TOTAL JARAK': 'TOTAL DISTANCE', 'WAKTU DI TIAP ZONA DETAK JANTUNG': 'TIME IN EACH HEART RATE ZONE',
-      'WAKTU KONTAK TANAH': 'GROUND CONTACT TIME', 'WAKTU LARI': 'RUN TIME', 'Tanjakan Maks': 'Max Ascent',
+      'WAKTU KONTAK TANAH': 'GROUND CONTACT TIME', 'WAKTU LARI': 'RUN TIME', 'WAKTU PENDAKIAN': 'HIKE TIME', 'WAKTU JALAN KAKI': 'WALK TIME', 'WAKTU SEPEDA': 'RIDE TIME', 'WAKTU AKTIVITAS': 'ACTIVITY TIME', 'TERJAUH': 'LONGEST', 'Tanjakan Maks': 'Max Ascent',
       'Rata-rata semua lari': 'Average of all runs', 'REKAP LARI': 'RUNNING RECAP', 'MOSAIK RUTE': 'ROUTE MOSAIC', 'LANGKAH': 'STEPS', 'Kotak abu-abu berarti tidak ada data pada hari itu, bukan nol langkah. Penyebabnya tidak bisa dipastikan dari berkas. Total hanya menghitung hari yang tercatat.': 'Gray boxes mean no data on that day, not zero steps. The file does not say why. Totals only count recorded days.',
       'Kotak dengan garis putih adalah hari yang belum penuh: datanya berhenti pada jam ekspor, jadi angkanya lebih kecil dari total hari itu.': 'Boxes with a white outline are incomplete days: the data stops at the export time, so the figure is lower than that day\'s total.', 'LANGKAH SAAT LARI': 'STEPS WHILE RUNNING', 'PERKIRAAN': 'ESTIMATED', 'LANGKAH SAAT LARI PER BULAN': 'RUNNING STEPS PER MONTH', 'LANGKAH TERBANYAK DALAM SATU LARI': 'MOST STEPS IN ONE RUN', 'LANGKAH HARIAN (GARMIN)': 'DAILY STEPS (GARMIN)', 'HARI TERCATAT': 'DAYS RECORDED', 'HARI ≥ 10.000': 'DAYS ≥ 10,000', 'langkah': 'steps', 'per hari': 'per day', 'per lari': 'per run', 'tidak ada data': 'no data',
       'Belum ada lari dengan data langkah atau kadens pada periode ini.': 'No runs with step or cadence data in this period.',
@@ -873,7 +878,7 @@
       'Tanda ~ berarti perkiraan dari kadens dikali waktu bergerak. Tanpa tanda berarti jumlah langkah yang tercatat di data aktivitas.': 'A ~ means an estimate from cadence times moving time. No mark means the step count recorded in the activity data.',
       'Langkah harian hanya tersedia dari ekspor akun Garmin (berkas UDSFile). Unggah ZIP Garmin untuk melihatnya.': 'Daily steps are only available from a Garmin account export (UDSFile). Upload the Garmin ZIP to see them.',
       'Kotak abu-abu berarti tidak ada data pada hari itu (jam tidak dipakai atau belum tersinkron), bukan nol langkah. Total hanya menghitung hari yang tercatat, jadi sebenarnya bisa lebih tinggi.': 'Gray boxes mean no data that day (watch not worn or not synced), not zero steps. Totals only count recorded days, so the real figure may be higher.',
-      'Langkah saat lari dan langkah harian. Langkah harian hanya ada pada ekspor Garmin.': 'Steps while running and daily steps. Daily steps exist only in the Garmin export.', 'PETA PANAS': 'HEAT MAP', 'JAM': 'HOURS', 'JEJAK': 'TRACKS', 'TANJAKAN (M)': 'ASCENT (M)', 'Stabil': 'Stable',
+      'Langkah saat lari dan langkah harian. Langkah harian hanya ada pada ekspor Garmin.': 'Steps while running and daily steps. Daily steps exist only in the Garmin export.', 'PETA PANAS': 'HEAT MAP', 'LARI SAYA': 'MY RUN', 'PENDAKIAN SAYA': 'MY HIKE', 'JALAN KAKI SAYA': 'MY WALK', 'GOWES SAYA': 'MY RIDE', 'AKTIVITAS SAYA': 'MY ACTIVITY', 'km/j': 'km/h', 'KECEPATAN': 'SPEED', 'JAM': 'HOURS', 'JEJAK': 'TRACKS', 'TANJAKAN (M)': 'ASCENT (M)', 'Stabil': 'Stable',
       'Urut tanggal, kiri → kanan': 'By date, left → right', 'Urut jarak terjauh, kiri → kanan': 'By longest distance, left → right',
       'Race   ·   ★ Terjauh   ·   ⚡ Tercepat (≥3 km)': 'Race   ·   ★ Longest   ·   ⚡ Fastest (≥3 km)',
       'Menjaga Fondasi Aerobik': 'Maintaining Aerobic Base', 'Meningkatkan Kapasitas Aerobik': 'Improving Aerobic Capacity',
@@ -923,7 +928,7 @@
       [/^Waktu favorit: (.+?) \((.+?)\) \((\d+) sesi\)$/, (m, b, h, n) => `Favorite time: ${BK[b] || b} (${h}) (${n} sessions)`],
       [/^(\d+) sesi · (.+)$/, '$1 sessions · $2'],
       [/^(\d+) lari · (.+)$/, '$1 runs · $2'],
-      [/^lari · (.+)$/, 'runs · $1'],
+      [/^lari · (.+)$/, 'runs · $1'], [/^pendakian · (.+)$/, 'hikes · $1'], [/^jalan kaki · (.+)$/, 'walks · $1'], [/^sepeda · (.+)$/, 'rides · $1'], [/^aktivitas · (.+)$/, 'activities · $1'],
       [/^(\d+) RUTE$/, '$1 ROUTES'],
       [/^(\d+) LARI DI (\d+) LOKASI$/, '$1 RUNS IN $2 LOCATIONS'],
       [/^(\d+) mnt \((.+)\)$/, '$1 min ($2)'],
@@ -953,14 +958,30 @@
       cache.set(s, out);
       return out;
     }
+    // jenis aktivitas selain lari: ganti kata "lari" / "run" pada teks gambar
+    let kd = null;
+    const cs = (m, w) => (m === m.toUpperCase() && m.length > 1 ? w.toUpperCase() : (m[0] === m[0].toUpperCase() ? w[0].toUpperCase() + w.slice(1) : w));
+    function kindSub(s) {
+      if (!kd || typeof s !== 'string') return s;
+      if (lang === 'en') {
+        const pl = kd.en === 'activity' ? 'activities' : kd.en + 's';
+        const ing = { hike: 'hiking', walk: 'walking', ride: 'riding' }[kd.en];
+        if (ing) s = s.replace(/\brunning\b/gi, m => cs(m, ing));
+        return s.replace(/\b(run)(s?)\b/gi, (m, x, p) => cs(m, p ? pl : kd.en));
+      }
+      s = s.replace(/\blangkah saat lari\b/gi, m => cs(m, 'langkah aktivitas')).replace(/\blari terukur\b/gi, m => cs(m, 'terukur'));
+      return s.replace(/\baktivitas lari\b/gi, m => (kd.id === 'aktivitas' ? cs(m, 'aktivitas') : cs(m, 'aktivitas ' + kd.id))).replace(/\blari\b/gi, m => cs(m, kd.id));
+    }
     const P = CanvasRenderingContext2D.prototype, F = P.fillText, M = P.measureText;
-    P.fillText = function (s, ...r) { return F.call(this, tr(s), ...r); };
-    P.measureText = function (s) { return M.call(this, tr(s)); };
+    P.fillText = function (s, ...r) { return F.call(this, kindSub(tr(s)), ...r); };
+    P.measureText = function (s) { return M.call(this, kindSub(tr(s))); };
     const api = {
       get lang() { return lang; },
       set(l) { if (l !== 'en' && l !== 'id') return; lang = l; cache.clear(); try { localStorage.setItem('posterLang', l); } catch (e) {} document.dispatchEvent(new Event('langchange')); },
       loc: () => (lang === 'en' ? 'en-US' : 'id-ID'),
       tr,
+      setKind(idWord, enWord) { kd = idWord ? { id: idWord, en: enWord } : null; },
+      kindSub,
       L: (id, en) => (lang === 'en' ? en : id),
       num: (n, d = 1) => n.toLocaleString(lang === 'en' ? 'en-US' : 'id-ID', { minimumFractionDigits: d, maximumFractionDigits: d })
     };
@@ -2964,7 +2985,10 @@ window.sharePage = (() => {
     if (a.asc > 0) o.push({ k: 'asc', l: L('Kenaikan elev.', 'Elev. gain'), v: num(a.asc), u: 'm' });
     if (a.time > 0 && !a.noTime) o.push({ k: 'time', l: L('Waktu', 'Time'), v: hm(a.time), u: '' });
     if (a.steps > 0) o.push({ k: 'steps', l: L('Langkah', 'Steps'), v: num(a.steps), u: '' });
-    if (a.time > 0 && !a.noTime && a.dist > 0) o.push({ k: 'pace', l: 'Pace', v: pace(a.time, a.dist), u: '/km' });
+    if (a.time > 0 && !a.noTime && a.dist > 0) {
+      if (kindOf(a) === 'run') o.push({ k: 'pace', l: 'Pace', v: pace(a.time, a.dist), u: '/km' });
+      else o.push({ k: 'pace', l: L('Kecepatan', 'Speed'), v: num(a.dist / 1000 / (a.time / 3600), 1), u: 'km/j' });
+    }
     if (a.hr > 0) o.push({ k: 'hr', l: L('Detak jantung rata-rata', 'Avg heart rate'), v: String(Math.round(a.hr)), u: 'bpm' });
     return o;
   }
@@ -3122,7 +3146,10 @@ window.sharePage = (() => {
     if (usedMap && !tp.clip) { g.font = F(400, 18); g.fillStyle = 'rgba(255,255,255,.4)'; g.fillText('© OpenStreetMap · OpenFreeMap', 55, H - 40); }
     return usedMap || !tp.box || mode !== 'map';
   }
+  const TITLES = { run: 'LARI SAYA', hike: 'PENDAKIAN SAYA', walk: 'JALAN KAKI SAYA', ride: 'GOWES SAYA', all: 'AKTIVITAS SAYA' };
+  function syncTitle() { const t = $('sText'); if (!t) return; if (Object.values(TITLES).includes(t.value)) t.value = TITLES[kindFilter] || TITLES.run; }
   async function redraw() {
+    syncTitle();
     const a = list[+$('sPick').value]; if (!a) return;
     const id = ++token, mode = $('sBg').value;
     const p = thin(trimRouteEndpoints(a.pts, +$('sTrim').value));
@@ -3334,6 +3361,60 @@ window.sharePage = (() => {
     }
 
     let activities = [];
+    let allActivities = [];
+    let kindFilter = 'run';
+    const KIND_ORDER = ['run', 'hike', 'walk', 'ride'];
+    const KIND_LABEL = { run: 'Lari', hike: 'Mendaki', walk: 'Jalan kaki', ride: 'Sepeda', all: 'Semua jenis' };
+    const KIND_WORD = { run: 'lari', hike: 'pendakian', walk: 'jalan kaki', ride: 'sepeda', all: 'aktivitas' };
+    const kindOf = a => a.kind || 'run';
+    const kw = () => KIND_WORD[kindFilter] || 'lari';
+    function countKinds(list) {
+      const c = { run: 0, hike: 0, walk: 0, ride: 0 };
+      for (const a of list) c[kindOf(a)] = (c[kindOf(a)] || 0) + 1;
+      return c;
+    }
+    const KIND_EN = { run: 'run', hike: 'hike', walk: 'walk', ride: 'ride', all: 'activity' };
+    function relabelKind() {
+      const idW = kindFilter === 'run' ? null : KIND_WORD[kindFilter];
+      if (window.I18N && I18N.setKind) I18N.setKind(idW, KIND_EN[kindFilter]);
+      const skipId = new Set(['status', 'sourceBadge', 'ampmNote', 'analysisNote', 'jejakNote', 'sStatus', 'fstatus', 'kindFilter']);
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      const nodes = [];
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) nodes.push(n);
+      for (const n of nodes) {
+        const el = n.parentElement;
+        if (!el || /^(SCRIPT|STYLE|TEXTAREA)$/.test(el.tagName)) continue;
+        if (el.closest('[role="status"], #kindFilter, button[data-view="teknik"], .nav-lang')) continue;
+        if (el.closest('select') && !/aktivitas lari/i.test(n.__o !== undefined ? n.__o : n.nodeValue)) continue;
+        let skip = false;
+        for (let p = el; p; p = p.parentElement) if (p.id && skipId.has(p.id)) { skip = true; break; }
+        if (skip) continue;
+        if (n.__o === undefined) { if (!/\blari\b/i.test(n.nodeValue)) continue; n.__o = n.nodeValue; }
+        n.nodeValue = idW
+          ? n.__o.replace(/\baktivitas lari\b/gi, m => (idW === 'aktivitas' ? 'aktivitas' : 'aktivitas ' + idW)).replace(/\blari\b/gi, m => (m[0] === 'L' ? idW[0].toUpperCase() + idW.slice(1) : idW))
+          : n.__o;
+      }
+    }
+    function applyKind() {
+      activities = kindFilter === 'all' ? allActivities.slice() : allActivities.filter(a => kindOf(a) === kindFilter);
+      relabelKind();
+    }
+    function kindFromText(t, emptyIsRun) {
+      t = String(t || '').trim();
+      if (!t) return emptyIsRun ? 'run' : null;
+      if (/run|lari|^9$/i.test(t)) return 'run';
+      if (/hik|mendaki|trek|mountaineer/i.test(t)) return 'hike';
+      if (/walk|jalan/i.test(t)) return 'walk';
+      if (/bik|cycl|ride|sepeda|gowes/i.test(t)) return 'ride';
+      return null;
+    }
+    function kindFromFitSport(sp) {
+      if (sp === undefined || sp === 1) return 'run';
+      if (sp === 17) return 'hike';
+      if (sp === 11) return 'walk';
+      if (sp === 2) return 'ride';
+      return null;
+    }
     let extraData = createEmptyExtraData();
     Object.defineProperty(window, 'garminDailySteps', { get: () => (extraData && extraData.dailySteps) || {} });
     Object.defineProperty(window, 'garminPartialDays', { get: () => (extraData && extraData.partialDays) || {} });
@@ -3596,6 +3677,7 @@ window.sharePage = (() => {
         date: firstTimestamp ? new Date(firstTimestamp * 1000) : null,
         noTime,
         name: activityName,
+        kind: kindFromText(sportType, true),
         isRun: !sportType || /run|lari|^9$/i.test(sportType)
       };
     }
@@ -3719,6 +3801,7 @@ window.sharePage = (() => {
         name: '',
         hr: sessionRecord?.[16],
         maxHr: sessionRecord?.[17],
+        kind: sessionRecord ? kindFromFitSport(sessionRecord[5]) : (points.length > 1 ? 'run' : null),
         isRun: sessionRecord ? (sessionRecord[5] === undefined || sessionRecord[5] === 1) : points.length > 1
       };
     }
@@ -3863,7 +3946,8 @@ window.sharePage = (() => {
               ? (parsed[0]?.summarizedActivitiesExport || parsed)
               : (parsed?.summarizedActivitiesExport || []);
             for (const item of list) {
-              if (!/run/i.test(item.activityType || item.sportType || '')) continue;
+              const kind = kindFromText(item.activityType || item.sportType || '', false);
+              if (!kind) continue;
               const startMs = item.startTimeGmt || item.beginTimestamp;
               if (!startMs) continue;
               const offsetMs = (item.startTimeLocal && item.startTimeGmt)
@@ -3871,6 +3955,7 @@ window.sharePage = (() => {
                 : null;
               garminSummaries.push({
                 startMs,
+                kind,
                 localOffsetMs: offsetMs,
                 name: item.name || '',
                 locationName: item.locationName || '',
@@ -3901,7 +3986,7 @@ window.sharePage = (() => {
                   (item.hrTimeInZone_5 || 0) / 1000
                 ]
               });
-              if (item.locationName && !extra.detectedLocation) {
+              if (item.locationName && !extra.detectedLocation && kind === 'run') {
                 extra.detectedLocation = item.locationName;
               }
             }
@@ -4081,7 +4166,7 @@ window.sharePage = (() => {
           activity = { pts: [], dist: 0, time: 0, asc: 0, ...activity, ...csvMeta };
         }
 
-        if (activity && activity.date && !Number.isNaN(activity.date.getTime()) && activity.isRun) {
+        if (activity && activity.date && !Number.isNaN(activity.date.getTime()) && activity.kind) {
           activity.race = Boolean(activity.flag) || isLikelyRaceName(activity.name);
           parsedActivities.push(activity);
         }
@@ -4127,7 +4212,8 @@ window.sharePage = (() => {
             const colSteps = findCol('Total Steps', 'Total Langkah');
 
             for (const row of rows.slice(1)) {
-              if (!/run|lari/i.test(row[colType] || '')) continue;
+              const rowKind = kindFromText(row[colType], false);
+              if (!rowKind) continue;
 
               const relFile = row[colFile];
               const targetEntry = relFile ? zipEntries.get(baseFolder + relFile) : null;
@@ -4139,7 +4225,7 @@ window.sharePage = (() => {
                 return Number.isFinite(val) ? val : null;
               };
 
-              const meta = { name: row[colName] || '', isRun: true, source: 'Strava' };
+              const meta = { name: row[colName] || '', isRun: rowKind === 'run', kind: rowKind, source: 'Strava' };
               const cad = parseNum(findCol('Average Cadence', 'Rata-rata Kadens'));
               if (cad) meta.cadenceDouble = cad < 120 ? cad * 2 : cad; // Strava mencatat satu kaki
               const d = parseNum(colDist);
@@ -4238,6 +4324,7 @@ window.sharePage = (() => {
             act.maxTemp = match.maxTemp;
             act.vo2Max = match.vo2Max;
             act.steps = act.steps || match.steps;
+            if (!act.kind) act.kind = match.kind;
             act.hrZones = match.hrZones;
             act.race = act.race || isLikelyRaceName(match.name);
           }
@@ -4530,9 +4617,17 @@ window.sharePage = (() => {
       ctx.transform(970 / 992, 0, 0, 970 / 992, W / 2 * (1 - 970 / 992), 0);
 
       const customLoc = (dom.locationTag.value || '').trim().toUpperCase();
+      const kindHead = { run: 'RUNNING', hike: 'HIKING', walk: 'WALKING', ride: 'CYCLING', all: 'ACTIVITIES' }[kindFilter] || 'RUNNING';
+      let tagLoc = customLoc;
+      if (kindFilter !== 'run' && !isDemoData && customLoc === String(extraData.detectedLocation || '').trim().toUpperCase()) {
+        const cnt = new Map();
+        for (const a of chronoList) if (a.locationName) cnt.set(a.locationName, (cnt.get(a.locationName) || 0) + 1);
+        const top = [...cnt.entries()].sort((x, y) => y[1] - x[1])[0];
+        tagLoc = top ? top[0].toUpperCase() : '';
+      }
       const headerTag = isDemoData
         ? 'RUNNING · DATA CONTOH'
-        : (customLoc ? `RUNNING · ${customLoc}` : 'RUNNING');
+        : (tagLoc ? `${kindHead} · ${tagLoc}` : kindHead);
       drawCanvasText(ctx, headerTag, 44, 86, 15, accent, { w: 700, ls: 3 }, inkOverride);
       drawCanvasText(ctx, dom.handle.value || '@namaanda', rightEdge, 86, 17, COLORS.fg, { w: 600, align: 'right' }, inkOverride);
 
@@ -4558,7 +4653,7 @@ window.sharePage = (() => {
         });
         drawCanvasText(
           ctx,
-          `lari · ${fmtDate(chronoList[0].date)} – ${fmtDate(chronoList[count - 1].date)}`,
+          `${kw()} · ${fmtDate(chronoList[0].date)} – ${fmtDate(chronoList[count - 1].date)}`,
           rightEdge,
           238,
           17,
@@ -4699,7 +4794,7 @@ window.sharePage = (() => {
       };
 
       drawStatBlock('TOTAL JARAK', 44 + 0 * colStep, [[formatNumber(sumMetric('dist') / 1000, 1), 'km']]);
-      drawStatBlock('WAKTU LARI', 44 + 1 * colStep, totalMins > 0 ? [
+      drawStatBlock(kindFilter === 'run' ? 'WAKTU LARI' : `WAKTU ${KIND_WORD[kindFilter].toUpperCase()}`, 44 + 1 * colStep, totalMins > 0 ? [
         [formatNumber(Math.floor(totalMins / 60)), 'jam'],
         [String(totalMins % 60), 'mnt']
       ] : [['–', '']]);
@@ -4713,7 +4808,7 @@ window.sharePage = (() => {
         drawCanvasText(ctx, unit, x + valWidth + 8, statsTopY + 131, 17, COLORS.softMuted, { w: 600 }, inkOverride);
       };
 
-      drawExtraStat('LARI TERJAUH', 44, formatNumber(longestDist / 1000, 1), 'km');
+      drawExtraStat(kindFilter === 'run' ? 'LARI TERJAUH' : 'TERJAUH', 44, formatNumber(longestDist / 1000, 1), 'km');
       drawExtraStat('MINGGU BERUNTUN', 44 + colStep * (W === 1920 ? 1 : 2), String(calculateLongestWeekStreak(list)), 'minggu');
 
       ctx.fillStyle = inkOverride ? `${inkOverride}40` : COLORS.border;
@@ -6383,7 +6478,7 @@ window.sharePage = (() => {
       const sourcesText = [...extraData.sources].join(' + ') || 'Data Contoh';
       dom.sourceBadge.textContent = isDemoData
         ? 'Mode: Data Contoh'
-        : `Sumber: ${sourcesText} (${activities.length} lari)`;
+        : `Sumber: ${sourcesText} (${activities.length} ${kw()})`;
 
       const filteredList = getFilteredActivities();
       const amCount = filteredList.filter(a => getLocalDateObj(a).getUTCHours() < 12).length;
@@ -6391,7 +6486,7 @@ window.sharePage = (() => {
 
       dom.ampmNote.textContent = isDemoData
         ? `Mode contoh: ${amCount} lari AM · ${pmCount} lari PM. Unggah arsip Anda di halaman Poster untuk data asli.`
-        : `${filteredList.length} lari dianalisis (${amCount} AM · ${pmCount} PM) dari ${sourcesText}.`;
+        : `${filteredList.length} ${kw()} dianalisis (${amCount} AM · ${pmCount} PM) dari ${sourcesText}.`;
 
       dom.ampmQuickCards.innerHTML = [
         { k: 'Sesi Pagi (AM)', v: `${amCount} lari (${filteredList.length ? Math.round((amCount / filteredList.length) * 100) : 0}%)` },
@@ -6400,7 +6495,7 @@ window.sharePage = (() => {
 
       dom.analysisNote.textContent = isDemoData
         ? 'Ini menggunakan data contoh. Unggah berkas aktivitas Anda di halaman Poster agar statistik dihitung dari data asli.'
-        : `Dihitung dari ${activities.length} aktivitas lari (${sourcesText}).`;
+        : `Dihitung dari ${activities.length} ${kindFilter === 'run' ? 'aktivitas lari' : kw()} (${sourcesText}).`;
 
       dom.mergeActionRow.hidden = isDemoData;
 
@@ -6426,6 +6521,17 @@ window.sharePage = (() => {
       }
     }
 
+    function populateKindSelector() {
+      const sel = document.getElementById('kindFilter');
+      if (!sel) return;
+      const c = countKinds(allActivities);
+      sel.replaceChildren(
+        ...KIND_ORDER.map(k => { const o = new Option(`${KIND_LABEL[k]} (${c[k]})`, k); o.disabled = !c[k] && k !== kindFilter; return o; }),
+        new Option(`${KIND_LABEL.all} (${allActivities.length})`, 'all')
+      );
+      sel.value = kindFilter;
+    }
+
     function populateYearSelectors() {
       const uniqueYears = [...new Set(activities.map(a => a.date.getFullYear()))].sort((a, b) => b - a);
       for (const selectEl of [dom.year, dom.yearAmPm, dom.yearJejak, dom.yearAnalysis, document.getElementById('yearCard')]) {
@@ -6437,18 +6543,19 @@ window.sharePage = (() => {
     }
 
     function markSuspects(list) {
-      const median = calculateMedianPaceSec(list);
+      const median = calculateMedianPaceSec(list.filter(x => kindOf(x) === 'run'));
       for (const a of list) {
-        a.suspect = Boolean((a.hr && a.hr < 80) || (median && a.dist >= 500 && a.time > 0 && (a.time / a.dist) * 1000 < median * 0.7));
+        a.suspect = kindOf(a) === 'run' && Boolean((a.hr && a.hr < 80) || (median && a.dist >= 500 && a.time > 0 && (a.time / a.dist) * 1000 < median * 0.7));
       }
     }
 
     function validRecords(records) {
-      const maxAsc = Math.max(0, ...activities.map(a => a.asc || 0));
+      const runsAll = allActivities.filter(a => kindOf(a) === 'run');
+      const maxAsc = Math.max(0, ...runsAll.map(a => a.asc || 0));
       return records.filter(pr => {
         if (pr.type === 'Max Elevation Gain') return pr.value >= maxAsc * 0.9;
         const start = Date.parse(pr.dateStr);
-        return !activities.some(a => a.suspect && start >= +a.date - 120000 && start <= +a.date + (a.time + 900) * 1000);
+        return !runsAll.some(a => a.suspect && start >= +a.date - 120000 && start <= +a.date + (a.time + 900) * 1000);
       });
     }
 
@@ -6460,12 +6567,12 @@ window.sharePage = (() => {
         : 'Membaca berkas aktivitas…';
 
       try {
-        const baseActs = (appendMode && !isDemoData) ? activities : [];
+        const baseActs = (appendMode && !isDemoData) ? allActivities : [];
         const baseExtra = (appendMode && !isDemoData) ? extraData : createEmptyExtraData();
         const { activities: loaded, extra, failedCount } = await loadUploadedFiles(fileList, baseActs, baseExtra);
 
         if (!loaded.length) {
-          dom.status.textContent = 'Tidak ditemukan aktivitas lari bertanggal. Pilih ZIP ekspor Strava/Garmin atau berkas GPX, FIT, TCX.';
+          dom.status.textContent = 'Tidak ditemukan aktivitas lari, mendaki, jalan kaki, atau sepeda bertanggal. Pilih ZIP ekspor Strava/Garmin atau berkas GPX, FIT, TCX.';
           return;
         }
 
@@ -6475,7 +6582,11 @@ window.sharePage = (() => {
         });
 
         markSuspects(loaded);
-        activities = loaded;
+        allActivities = loaded;
+        const kindCount = countKinds(loaded);
+        if (!appendMode) kindFilter = 'run';
+        if (kindFilter !== 'all' && !kindCount[kindFilter]) kindFilter = [...KIND_ORDER].sort((x, y) => kindCount[y] - kindCount[x])[0];
+        applyKind();
         extraData = extra;
         isDemoData = false;
         lastSelectedCityKey = '';
@@ -6488,6 +6599,7 @@ window.sharePage = (() => {
           dom.locationTag.value = extra.detectedLocation;
         }
 
+        populateKindSelector();
         populateYearSelectors();
         refreshAll();
 
@@ -6499,7 +6611,8 @@ window.sharePage = (() => {
           loaded.some(a => a.gct) ? 'Running Dynamics' : ''
         ].filter(Boolean);
 
-        dom.status.textContent = `${loaded.length} aktivitas lari terbaca (${srcSummary}).`
+        dom.status.textContent = `${KIND_ORDER.filter(k => kindCount[k]).map(k => `${kindCount[k]} ${KIND_WORD[k]}`).join(', ')} terbaca (${srcSummary}).`
+          + (KIND_ORDER.filter(k => kindCount[k]).length > 1 ? ` Yang ditampilkan: ${KIND_LABEL[kindFilter]} (ubah di Jenis aktivitas).` : '')
           + (extraBadges.length ? ` Telemetri aktif: ${extraBadges.join(', ')}.` : '')
           + (noGpsCount ? ` ${noGpsCount} tanpa koordinat GPS.` : '')
           + (loaded.some(a => a.noTime) ? ' Ada GPX tanpa waktu per titik: pace dan durasinya tidak tersedia, tanggal diambil dari metadata berkas.' : '')
@@ -6511,6 +6624,17 @@ window.sharePage = (() => {
       }
     }
 
+    document.getElementById('kindFilter').addEventListener('change', e => {
+      kindFilter = e.target.value;
+      applyKind();
+      const keepYear = dom.year.value;
+      populateYearSelectors();
+      if ([...dom.year.options].some(o => o.value === keepYear)) dom.year.value = keepYear;
+      const st = dom.status.textContent;
+      if (/Yang ditampilkan: /.test(st)) dom.status.textContent = st.replace(/Yang ditampilkan: [^(]+\(/, `Yang ditampilkan: ${KIND_LABEL[kindFilter]} (`);
+      refreshAll();
+    });
+
     dom.files.addEventListener('change', e => handleFileSelection(e.target.files, false));
     dom.appendFilesBtn.addEventListener('click', () => dom.appendFilesInput.click());
     dom.appendFilesInput.addEventListener('change', e => {
@@ -6520,11 +6644,14 @@ window.sharePage = (() => {
 
     dom.resetDemoBtn.addEventListener('click', () => {
       const { demo, demoExtra } = generateDemoActivities();
-      activities = demo;
+      allActivities = demo;
+      kindFilter = 'run';
+      applyKind();
       extraData = demoExtra;
       isDemoData = true;
       lastSelectedCityKey = '';
       dom.status.textContent = 'Poster kembali memakai data contoh.';
+      populateKindSelector();
       populateYearSelectors();
       refreshAll();
     });
@@ -6794,8 +6921,10 @@ window.sharePage = (() => {
 
     // Inisialisasi Awal
     const { demo, demoExtra } = generateDemoActivities();
-    activities = demo;
+    allActivities = demo;
+    applyKind();
     extraData = demoExtra;
+    populateKindSelector();
     populateYearSelectors();
     syncActiveRoute();
     Promise.all([document.fonts.load('800 100px Unbounded'), document.fonts.load('600 20px Inter')])
