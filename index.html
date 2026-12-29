@@ -1415,7 +1415,23 @@ const follow=(d,bearing,zoom=followZoom(),pitch=70)=>({center:at(d).ll,zoom,pitc
 /* urutan seperti flyover pada video acuan:
    0-2 dtk tampak atas, 2-5 terbang miring ke titik awal, 5-7 menukik,
    lalu mengikuti pelari, 4 dtk terakhir kembali ke tampak atas */
-let bearing=0,last=0,hudAt=0,marks={};
+let bearing=0,last=0,hudAt=0,marks={},uAdj=0;
+// jarak aman kamera dan garis pandang di atas medan (meter, sudah termasuk pembesaran vertikal; ujung dekat pelari tidak dihitung); Infinity bila medan belum termuat
+function terrainMargin(){
+  try{
+    // queryTerrainElevation mengembalikan tinggi relatif terhadap titik yang dipandang (pusat peta)
+    const tr=map.transform, ct=map.getCenter();
+    const alt=Math.cos(tr.pitch*Math.PI/180)*tr.cameraToCenterDistance/tr._pixelPerMeter, cl=tr.pointLocation(tr.getCameraPoint());
+    if(!Number.isFinite(alt)||!cl||map.queryTerrainElevation(ct)==null)return Infinity;
+    let m=Infinity;
+    for(let i=0;i<=10;i++){
+      const f=i*.085, te=map.queryTerrainElevation([cl.lng+(ct.lng-cl.lng)*f,cl.lat+(ct.lat-cl.lat)*f]);
+      if(te==null)continue;
+      m=Math.min(m,alt*(1-f)-te);
+    }
+    return m;
+  }catch(e){return Infinity}
+}
 function show(sec){
   const D=+$('dur').value,{c,a,offset,full}=route,len=c[c.length-1];
   const t1=2,t2=5,t3=7,t4=D-4,dt=Math.max(0,Math.min(.1,sec-last));last=sec;
@@ -1430,7 +1446,15 @@ function show(sec){
   else if(sec<t4)cam=follow(d,bearing);
   else cam=blend(follow(len,bearing),route.top,ease(clamp((sec-t4)/2.5)));
   const h=$('stage').clientHeight;
-  map.jumpTo({center:cam.center,zoom:cam.zoom,pitch:cam.pitch,bearing:cam.bearing,padding:{top:h*cam.top,bottom:0,left:0,right:0}});
+  // kamera mundur dari medan: turunkan kemiringan lalu naikkan kamera (zoom keluar) bila garis pandang menyentuh lereng
+  if(dt===0)uAdj=0;else uAdj*=Math.exp(-dt/1.5);
+  let u=uAdj;
+  for(let n=0;n<24;n++){
+    map.jumpTo({center:cam.center,zoom:cam.zoom-1.8*Math.max(0,(u-.2)/.8),pitch:Math.max(25,cam.pitch-45*u),bearing:cam.bearing,padding:{top:h*cam.top,bottom:0,left:0,right:0}});
+    if(u>=1||terrainMargin()>=40)break;
+    u=Math.min(1,u+.05);
+  }
+  uAdj=u;
   const trail=route.p.slice(0,pos.i+1).map(q=>[q[1],q[0]]);trail.push(pos.ll);
   marks={trail:run>0?trail:null,start:[route.p[0][1],route.p[0][0]],runner:sec>=t2-1&&sec<t4+2.5?pos.ll:null};
 
