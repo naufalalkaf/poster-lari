@@ -192,6 +192,15 @@
     .connect-sub { margin: 8px 0; font-size: 13px; }
     .connect-sub > summary { cursor: pointer; }
     .connect-steps { padding-left: 18px; font-size: 12px; line-height: 1.55; }
+
+    .vo2cat { margin: 14px 0; padding: 12px; border: 1px solid rgba(128,128,128,.35); border-radius: 10px; }
+    .vo2cat h3 { margin: 0 0 8px; font-size: 15px; }
+    .vo2cat-now { font-size: 13px; line-height: 1.5; margin: 8px 0; }
+    .vo2cat-scroll { overflow-x: auto; }
+    .vo2cat-table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+    .vo2cat-table th, .vo2cat-table td { padding: 5px 8px; border-bottom: 1px solid rgba(128,128,128,.25); text-align: left; white-space: nowrap; }
+    .vo2cat-table tr.hit td, .vo2cat-table tr.hit th { background: rgba(255,90,31,.18); font-weight: 700; }
+    .vo2cat-note { font-size: 11px; opacity: .7; line-height: 1.5; margin: 8px 0 0; }
     .btn-subtle {
       font-size: 12px;
       padding: 7px 10px;
@@ -700,6 +709,25 @@
       </label>
 
       <div id="analysisQuickCards" class="summary-strip"></div>
+
+      <section id="vo2Cat" class="vo2cat">
+        <h3>Kategori VO₂ max menurut usia dan jenis kelamin</h3>
+        <div class="grid-2">
+          <label>Usia
+            <input id="vo2Age" type="number" min="15" max="99" inputmode="numeric" placeholder="otomatis dari Garmin">
+          </label>
+          <label>Jenis kelamin
+            <select id="vo2Sex">
+              <option value="">Tampilkan keduanya</option>
+              <option value="m">Laki-laki</option>
+              <option value="f">Perempuan</option>
+            </select>
+          </label>
+        </div>
+        <p id="vo2CatNow" class="vo2cat-now"></p>
+        <div class="vo2cat-scroll"><table id="vo2CatTable" class="vo2cat-table"></table></div>
+        <p class="vo2cat-note">Sumber: tabel "VO2 Max. Standard Ratings" di panduan Garmin, dicetak ulang dengan izin The Cooper Institute. Kategori berupa persentil dalam kelompok usia dan jenis kelamin yang sama (Poor di bawah persentil 40, Fair 40, Good 60, Excellent 80, Superior 95). Angka Cooper berasal dari uji treadmill di laboratorium, sedangkan VO₂ max jam tangan adalah estimasi dan bisa meleset beberapa poin. Tidak ada satu tabel VO₂ max yang disepakati semua pihak; tabel lain memberi ambang berbeda.</p>
+      </section>
 
       <div class="btn-row">
         <button type="button" id="saveAnalysis" class="btn-primary">Unduh PNG Analisis</button>
@@ -6670,6 +6698,64 @@ window.NightSky = (() => {
       renderAnalysisQuickCards(chrono, adv);
     }
 
+
+    // =========================================================================
+    // v5.23: KATEGORI VO2 MAX (Cooper Institute via tabel Garmin; ambang bawah tiap kategori)
+    // =========================================================================
+    const VO2_NORMS = {
+      m: { '20': [41.7, 45.4, 51.1, 55.4], '30': [40.5, 44.0, 48.3, 54.0], '40': [38.5, 42.4, 46.4, 52.5], '50': [35.6, 39.2, 43.4, 48.9], '60': [32.3, 35.5, 39.5, 45.7], '70': [29.4, 32.3, 36.7, 42.1] },
+      f: { '20': [36.1, 39.5, 43.9, 49.6], '30': [34.4, 37.8, 42.4, 47.4], '40': [33.0, 36.3, 39.7, 45.3], '50': [30.1, 33.0, 36.7, 41.1], '60': [27.5, 30.0, 33.0, 37.8], '70': [25.9, 28.1, 30.9, 36.7] }
+    };
+    const VO2_CATS = ['Buruk (Poor)', 'Cukup (Fair)', 'Baik (Good)', 'Sangat baik (Excellent)', 'Superior'];
+    function vo2Band(age) {
+      const b = Math.max(20, Math.min(70, Math.floor(age / 10) * 10));
+      return { key: String(b), label: b === 70 ? '70–79' : `${b}–${b + 9}` };
+    }
+    function vo2Category(value, sex, age) {
+      const th = VO2_NORMS[sex][vo2Band(age).key];
+      let i = 0;
+      while (i < 4 && value >= th[i]) i++;
+      return i;
+    }
+    function vo2Range(th, i) {
+      const fx = n => formatNumber(n, 1);
+      if (i === 0) return `< ${fx(th[0])}`;
+      if (i === 4) return `≥ ${fx(th[3])}`;
+      return `${fx(th[i - 1])} – ${fx(th[i] - 0.1)}`;
+    }
+    function renderVo2Cat() {
+      const table = document.getElementById('vo2CatTable');
+      if (!table) return;
+      const ageEl = document.getElementById('vo2Age');
+      const sex = document.getElementById('vo2Sex').value;
+      const auto = extraData.fitnessAge && extraData.fitnessAge.chronoAge;
+      let age = Number(ageEl.value) || auto || 29;
+      ageEl.placeholder = auto ? `otomatis: ${auto}` : 'mis. 29';
+      const band = vo2Band(age);
+      const sexes = sex ? [sex] : ['m', 'f'];
+      const name = { m: 'Laki-laki', f: 'Perempuan' };
+      const series = extraData.vo2MaxSeries || [];
+      const last = series.length ? series[series.length - 1] : null;
+      const hit = last && sex ? vo2Category(last.value, sex, age) : -1;
+
+      let head = `<tr><th>Kategori (usia ${band.label})</th>${sexes.map(s => `<th>${name[s]}</th>`).join('')}</tr>`;
+      let rows = '';
+      for (let i = 4; i >= 0; i--) {
+        rows += `<tr class="${i === hit ? 'hit' : ''}"><th>${VO2_CATS[i]}</th>${sexes.map(s => `<td>${vo2Range(VO2_NORMS[s][band.key], i)}</td>`).join('')}</tr>`;
+      }
+      table.innerHTML = head + rows;
+
+      const now = document.getElementById('vo2CatNow');
+      if (!last) {
+        now.textContent = 'Belum ada data VO₂ max di arsip. Tabel di bawah tetap bisa dipakai sebagai acuan.';
+      } else if (!sex) {
+        now.textContent = `VO₂ max terbaru ${last.value} (${last.dateStr}). Pilih jenis kelamin untuk melihat kategorinya.`;
+      } else {
+        now.textContent = `VO₂ max terbaru ${last.value} (${last.dateStr}) masuk kategori ${VO2_CATS[hit]} untuk ${name[sex].toLowerCase()} usia ${band.label}.`;
+      }
+    }
+    ['vo2Age', 'vo2Sex'].forEach(id => document.addEventListener('input', e => { if (e.target.id === id) renderVo2Cat(); }));
+
     function renderAnalysisQuickCards(chrono, adv) {
       const items = [];
       if (adv.vo2Series.length > 0) {
@@ -6701,6 +6787,7 @@ window.NightSky = (() => {
     // 10. SINKRONISASI SELURUH HALAMAN & KONTROL
     // =========================================================================
     function refreshAll() {
+      renderVo2Cat();
       const sourcesText = [...extraData.sources].join(' + ') || 'Data Contoh';
       dom.sourceBadge.textContent = isDemoData
         ? 'Mode: Data Contoh'
