@@ -970,6 +970,7 @@
       'PACE TERCEPAT': 'FASTEST PACE', 'PACE TIAP PENGULANGAN (MAKIN TINGGI MAKIN CEPAT)': 'PACE PER REPEAT (HIGHER = FASTER)',
       'PANJANG LANGKAH': 'STRIDE LENGTH', 'PANJANG LANGKAH PER BULAN (CM)': 'STRIDE LENGTH PER MONTH (CM)',
       'PR · TERJAUH': 'PR · LONGEST', 'PR · TANJAKAN MAKS': 'PR · MAX ASCENT', 'RATA-RATA': 'AVERAGE', 'RATA-RATA JARAK': 'AVG DISTANCE',
+      'Buruk': 'Poor', 'Cukup': 'Fair', 'Baik': 'Good', 'Sangat baik': 'Excellent', 'Superior': 'Superior', 'Laki-laki': 'Male', 'Perempuan': 'Female', 'KATEGORI USIA': 'AGE CATEGORY',
       'TERJAUH': 'LONGEST', 'Terjauh': 'Longest', 'TITIK START': 'START POINTS', 'TOTAL DI RUTE INI': 'TOTAL ON THIS ROUTE',
       'TOTAL JARAK': 'TOTAL DISTANCE', 'WAKTU DI TIAP ZONA DETAK JANTUNG': 'TIME IN EACH HEART RATE ZONE',
       'WAKTU KONTAK TANAH': 'GROUND CONTACT TIME', 'WAKTU LARI': 'RUN TIME', 'WAKTU PENDAKIAN': 'HIKE TIME', 'WAKTU JALAN KAKI': 'WALK TIME', 'WAKTU SEPEDA': 'RIDE TIME', 'WAKTU AKTIVITAS': 'ACTIVITY TIME', 'TERJAUH': 'LONGEST', 'Tanjakan Maks': 'Max Ascent',
@@ -6434,6 +6435,14 @@ window.NightSky = (() => {
           const vWidth = drawCanvasText(ctx, String(lastVo2.value), 66, cursorY + 74, 38, accent, { w: 800, head: true });
           const deltaText = delta === 0 ? 'Stabil' : `${delta > 0 ? '+' : ''}${delta} poin (${firstVo2.value} → ${lastVo2.value})`;
           drawCanvasText(ctx, deltaText, 66 + vWidth + 12, cursorY + 70, 15, COLORS.subFg, { w: 600 });
+          {
+            const vAge = Number(document.getElementById('vo2Age').value) || (adv.fitnessAge && adv.fitnessAge.chronoAge) || 29;
+            const vSex = document.getElementById('vo2Sex').value;
+            const short = ['Buruk', 'Cukup', 'Baik', 'Sangat baik', 'Superior'];
+            if (vSex) {
+              drawCanvasText(ctx, short[vo2Category(lastVo2.value, vSex, vAge)].toUpperCase(), 44 + cardW - 22, cursorY + 45, 30, accent, { w: 800, head: true, align: 'right' });
+            }
+          }
 
           if (adv.vo2Series.length >= 2) {
             const chartX = 66;
@@ -6754,7 +6763,7 @@ window.NightSky = (() => {
         now.textContent = `VO₂ max terbaru ${last.value} (${last.dateStr}) masuk kategori ${VO2_CATS[hit]} untuk ${name[sex].toLowerCase()} usia ${band.label}.`;
       }
     }
-    ['vo2Age', 'vo2Sex'].forEach(id => document.addEventListener('input', e => { if (e.target.id === id) renderVo2Cat(); }));
+    ['vo2Age', 'vo2Sex'].forEach(id => document.addEventListener('input', e => { if (e.target.id === id) { renderVo2Cat(); if (typeof renderAnalysis === 'function') renderAnalysis(); } }));
 
     function renderAnalysisQuickCards(chrono, adv) {
       const items = [];
