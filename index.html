@@ -182,6 +182,16 @@
       flex: 1 1 auto;
     }
 
+
+    .connect-box { margin: 10px 0; padding: 10px 12px; border: 1px solid rgba(128,128,128,.35); border-radius: 10px; }
+    .connect-box > summary { cursor: pointer; font-weight: 600; }
+    .connect-h { margin: 14px 0 6px; font-size: 15px; }
+    .connect-note { font-size: 12px; opacity: .75; line-height: 1.5; margin: 6px 0; }
+    .connect-check { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; margin: 6px 0; }
+    .connect-check input { width: auto; margin-top: 2px; }
+    .connect-sub { margin: 8px 0; font-size: 13px; }
+    .connect-sub > summary { cursor: pointer; }
+    .connect-steps { padding-left: 18px; font-size: 12px; line-height: 1.55; }
     .btn-subtle {
       font-size: 12px;
       padding: 7px 10px;
@@ -385,6 +395,63 @@
         <button type="button" id="resetDemoBtn" class="btn-subtle">Reset ke Contoh</button>
       </div>
       <input id="appendFilesInput" type="file" multiple accept=".zip,.gpx,.fit,.tcx,.gz" hidden>
+
+      <details id="connectBox" class="connect-box">
+        <summary>Ambil data langsung dari akun (Strava / Garmin)</summary>
+        <p class="connect-note">Tanpa unggah ZIP. Token dan kunci hanya dikirim ke Strava atau Garmin dari peramban ini, tidak lewat server lain. Jangan pernah menempelkan Client Secret ke kolom selain kotak "Tukar kode" di bawah.</p>
+        <div class="grid-2">
+          <label>Rentang tahun
+            <select id="connYear"></select>
+          </label>
+          <label>Jenis yang diambil
+            <select id="connKind">
+              <option value="all">Semua jenis (lari, mendaki, jalan, sepeda)</option>
+              <option value="run">Lari saja</option>
+              <option value="hike">Mendaki saja</option>
+            </select>
+          </label>
+        </div>
+
+        <h3 class="connect-h">Strava</h3>
+        <label>Access token Strava
+          <input id="stravaToken" type="password" autocomplete="off" spellcheck="false" placeholder="tempel access token">
+        </label>
+        <label class="connect-check"><input id="stravaRemember" type="checkbox"> Ingat token di peramban ini (hanya di perangkat ini; token Strava habis sekitar 6 jam)</label>
+        <div class="btn-row">
+          <button type="button" id="stravaGo" class="btn-subtle">Ambil dari Strava</button>
+          <button type="button" id="stravaForget" class="btn-subtle">Hapus token tersimpan</button>
+        </div>
+        <details class="connect-sub">
+          <summary>Cara mendapat token (sekali saja)</summary>
+          <ol class="connect-steps">
+            <li>Buka strava.com/settings/api di peramban, buat aplikasi gratis (nama bebas, Website dan Authorization Callback Domain isi <b>localhost</b>). Catat <b>Client ID</b> dan <b>Client Secret</b>.</li>
+            <li>Isi Client ID di bawah, tekan "Buat tautan izin", buka tautannya, tekan Authorize. Peramban akan menuju alamat localhost yang gagal terbuka; itu wajar. Salin nilai <b>code=</b> dari alamat tersebut. Pastikan <b>scope</b>-nya memuat activity:read_all.</li>
+            <li>Isi Client Secret dan code, tekan "Tukar kode". Jika Strava memblokir langkah ini dari halaman web, tukar lewat terminal dengan perintah curl di dokumentasi Strava, lalu tempel access token-nya di atas.</li>
+          </ol>
+          <div class="grid-2">
+            <label>Client ID <input id="stravaClientId" inputmode="numeric" autocomplete="off"></label>
+            <label>Code dari alamat localhost <input id="stravaCode" autocomplete="off"></label>
+          </div>
+          <label>Client Secret (tidak disimpan, hanya dipakai satu kali) <input id="stravaSecret" type="password" autocomplete="off" spellcheck="false"></label>
+          <div class="btn-row">
+            <button type="button" id="stravaAuthLink" class="btn-subtle">Buat tautan izin</button>
+            <button type="button" id="stravaExchange" class="btn-subtle">Tukar kode</button>
+          </div>
+          <p id="stravaAuthOut" class="connect-note" hidden></p>
+        </details>
+
+        <h3 class="connect-h">Garmin (eksperimental, belum teruji)</h3>
+        <label>Personal API Key Garmin
+          <input id="garminKey" type="password" autocomplete="off" spellcheck="false" placeholder="tempel kunci dari Garmin Connect">
+        </label>
+        <label class="connect-check"><input id="garminRemember" type="checkbox"> Ingat kunci di peramban ini</label>
+        <div class="btn-row">
+          <button type="button" id="garminGo" class="btn-subtle">Ambil dari Garmin</button>
+          <button type="button" id="garminForget" class="btn-subtle">Hapus kunci tersimpan</button>
+        </div>
+        <p class="connect-note">Kunci dibuat di Garmin Connect (web) &gt; Pengaturan &gt; Personal API Key. Fitur ini memanggil API resmi Garmin langsung dari halaman. Garmin belum menyatakan apakah API itu boleh dipanggil dari halaman web (CORS). Jika peramban memblokirnya, pesan galatnya akan tampil di bawah dan pilihan satu-satunya adalah ZIP ekspor.</p>
+        <p id="connStatus" class="status-badge" role="status" hidden></p>
+      </details>
 
       <p id="status" class="status-badge" role="status">Poster di samping memakai data contoh.</p>
 
@@ -6800,6 +6867,274 @@ window.NightSky = (() => {
       handleFileSelection(e.target.files, true);
       e.target.value = '';
     });
+
+
+    // =========================================================================
+    // v5.22: AMBIL DATA DARI AKUN (Strava token tempel, Garmin Personal API)
+    // Token dan kunci tidak pernah ditulis ke kode; hanya disimpan jika dicentang,
+    // di localStorage peramban ini.
+    // =========================================================================
+    (function () {
+      const $c = id => document.getElementById(id);
+      const KEY_S = 'pla_strava_token', KEY_G = 'pla_garmin_key';
+      const store = {
+        get(k) { try { return localStorage.getItem(k) || ''; } catch { return ''; } },
+        set(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* diabaikan */ } }
+      };
+      const sleep = ms => new Promise(r => setTimeout(r, ms));
+      const MAX_PER_RUN = 80;
+      const done = new Set();
+      let busy = false;
+
+      function say(msg) {
+        const el = $c('connStatus');
+        el.hidden = false;
+        el.textContent = msg;
+      }
+      class ConnErr extends Error {}
+
+      // tahun
+      (function fillYears() {
+        const sel = $c('connYear');
+        const y = new Date().getFullYear();
+        for (let i = 0; i < 7; i++) sel.appendChild(new Option(String(y - i), String(y - i)));
+      })();
+      $c('stravaToken').value = store.get(KEY_S);
+      $c('stravaRemember').checked = !!$c('stravaToken').value;
+      $c('garminKey').value = store.get(KEY_G);
+      $c('garminRemember').checked = !!$c('garminKey').value;
+
+      function wantKind(k) {
+        const w = $c('connKind').value;
+        return w === 'all' ? !!k : k === w;
+      }
+      function esc(t) {
+        return String(t || '').replace(/[<>&"']/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[ch]));
+      }
+      function netErr(e, who) {
+        if (e instanceof ConnErr) return e.message;
+        if (e instanceof TypeError) {
+          return `Permintaan ke ${who} gagal sebelum ada jawaban. Penyebab yang mungkin: jaringan putus, atau peramban memblokirnya karena aturan CORS dari server ${who}. Dari halaman web saja hal ini tidak bisa diakali; pakai ZIP ekspor.`;
+        }
+        return `Galat: ${e.message || e}`;
+      }
+
+      // ---------------- Strava ----------------
+      async function sGet(path, token) {
+        const res = await fetch('https://www.strava.com/api/v3' + path, { headers: { Authorization: 'Bearer ' + token } });
+        if (res.status === 401) throw new ConnErr('Strava menolak token (kedaluwarsa atau salah). Token Strava berlaku sekitar 6 jam; buat yang baru.');
+        if (res.status === 403) throw new ConnErr('Strava menolak izin. Token harus punya scope activity:read_all (token dari halaman settings/api biasanya hanya "read"). Buat ulang lewat langkah "Cara mendapat token".');
+        if (res.status === 429) throw new ConnErr('RATE');
+        if (!res.ok) throw new ConnErr(`Strava menjawab status ${res.status}.`);
+        return res.json();
+      }
+
+      function gpxFromStreams(act, st) {
+        const ll = st.latlng && st.latlng.data;
+        if (!ll || ll.length < 2) return null;
+        const tm = st.time && st.time.data;
+        const al = st.altitude && st.altitude.data;
+        const t0 = Date.parse(act.start_date);
+        let out = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="poster-lari" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>'
+          + esc(act.name) + '</name><type>' + esc(act.sport_type || act.type) + '</type><trkseg>\n';
+        for (let i = 0; i < ll.length; i++) {
+          out += '<trkpt lat="' + ll[i][0] + '" lon="' + ll[i][1] + '">'
+            + (al && Number.isFinite(al[i]) ? '<ele>' + al[i] + '</ele>' : '')
+            + (tm && Number.isFinite(t0) ? '<time>' + new Date(t0 + tm[i] * 1000).toISOString() + '</time>' : '')
+            + '</trkpt>\n';
+        }
+        return out + '</trkseg></trk></gpx>';
+      }
+
+      async function stravaImport() {
+        const token = $c('stravaToken').value.trim();
+        if (!token) { say('Tempel access token Strava dulu.'); return; }
+        store.set(KEY_S, $c('stravaRemember').checked ? token : '');
+        const year = +$c('connYear').value;
+        const after = Math.floor(Date.UTC(year, 0, 1) / 1000) - 86400;
+        const before = Math.floor(Date.UTC(year + 1, 0, 1) / 1000) + 86400;
+        const files = [];
+        let skippedNoGps = 0, skippedKind = 0, rateHit = false, pending = 0;
+        try {
+          say('Strava: mengambil daftar aktivitas…');
+          const list = [];
+          for (let page = 1; page <= 10; page++) {
+            const chunk = await sGet(`/athlete/activities?after=${after}&before=${before}&per_page=200&page=${page}`, token);
+            list.push(...chunk);
+            if (chunk.length < 200) break;
+            await sleep(200);
+          }
+          const todo = [];
+          for (const a of list) {
+            const k = kindFromText(a.sport_type || a.type, false);
+            if (!wantKind(k) || /virtual/i.test(a.sport_type || a.type || '')) { skippedKind++; continue; }
+            if (!a.start_latlng || a.start_latlng.length < 2) { skippedNoGps++; continue; }
+            if (new Date(a.start_date).getUTCFullYear() !== year && new Date(a.start_date_local || a.start_date).getFullYear() !== year) continue;
+            if (done.has('s' + a.id)) continue;
+            todo.push(a);
+          }
+          let n = 0;
+          for (const a of todo) {
+            if (n >= MAX_PER_RUN) { pending = todo.length - n; break; }
+            say(`Strava: mengambil rute ${n + 1} dari ${Math.min(todo.length, MAX_PER_RUN)}…`);
+            try {
+              const st = await sGet(`/activities/${a.id}/streams?keys=time,latlng,altitude&key_by_type=true`, token);
+              const gpx = gpxFromStreams(a, st);
+              if (gpx) { files.push(new File([gpx], `strava-${a.id}.gpx`, { type: 'application/gpx+xml' })); done.add('s' + a.id); }
+              else skippedNoGps++;
+            } catch (e) {
+              if (e instanceof ConnErr && e.message === 'RATE') { rateHit = true; pending = todo.length - n; break; }
+              throw e;
+            }
+            n++;
+            await sleep(250);
+          }
+        } catch (e) {
+          if (e instanceof ConnErr && e.message === 'RATE') rateHit = true;
+          else { say(netErr(e, 'Strava')); if (!files.length) return; }
+        }
+        if (files.length) await handleFileSelection(files, true);
+        say(`Strava: ${files.length} aktivitas diambil dan digabung.`
+          + (skippedNoGps ? ` ${skippedNoGps} dilewati karena tanpa GPS.` : '')
+          + (rateHit ? ' Batas permintaan Strava tercapai; tunggu 15 menit lalu tekan tombol lagi untuk melanjutkan (yang sudah diambil tidak diulang).' : '')
+          + (pending && !rateHit ? ` ${pending} aktivitas lagi belum diambil; tekan tombol lagi untuk melanjutkan.` : '')
+          + ' Detak jantung, langkah, dan usaha relatif tidak ikut dari jalur ini; gabungkan dengan ZIP ekspor bila perlu.');
+      }
+
+      $c('stravaAuthLink').addEventListener('click', () => {
+        const id = $c('stravaClientId').value.trim();
+        const out = $c('stravaAuthOut');
+        out.hidden = false;
+        if (!/^\d+$/.test(id)) { out.textContent = 'Isi Client ID (angka) dulu.'; return; }
+        const url = 'https://www.strava.com/oauth/authorize?client_id=' + id
+          + '&response_type=code&redirect_uri=http://localhost/exchange_token&approval_prompt=force&scope=activity:read_all';
+        out.textContent = '';
+        const a = document.createElement('a');
+        a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Buka halaman izin Strava';
+        out.appendChild(a);
+      });
+      $c('stravaExchange').addEventListener('click', async () => {
+        const out = $c('stravaAuthOut');
+        out.hidden = false;
+        const body = new URLSearchParams({
+          client_id: $c('stravaClientId').value.trim(),
+          client_secret: $c('stravaSecret').value.trim(),
+          code: $c('stravaCode').value.trim(),
+          grant_type: 'authorization_code'
+        });
+        if (!body.get('client_id') || !body.get('client_secret') || !body.get('code')) { out.textContent = 'Isi Client ID, Client Secret, dan code.'; return; }
+        try {
+          const res = await fetch('https://www.strava.com/oauth/token', { method: 'POST', body });
+          const j = await res.json();
+          if (!res.ok || !j.access_token) throw new ConnErr('Strava menolak penukaran kode (kode hanya berlaku sekali dan beberapa menit).');
+          $c('stravaToken').value = j.access_token;
+          $c('stravaSecret').value = '';
+          out.textContent = 'Berhasil. Access token sudah terisi di kolom atas. Scope: ' + (j.scope || 'tidak dilaporkan') + '.';
+        } catch (e) {
+          out.textContent = e instanceof TypeError
+            ? 'Peramban memblokir permintaan ini (CORS pada titik penukaran token Strava). Tukar kode lewat terminal dengan curl, lalu tempel access token-nya di kolom atas.'
+            : netErr(e, 'Strava');
+        }
+        $c('stravaSecret').value = '';
+      });
+      $c('stravaForget').addEventListener('click', () => { store.set(KEY_S, ''); $c('stravaToken').value = ''; $c('stravaRemember').checked = false; say('Token Strava tersimpan dihapus dari peramban ini.'); });
+
+      // ---------------- Garmin Personal API (belum teruji) ----------------
+      const G_BASE = 'https://personal.connectapi.garmin.com';
+      async function gToken(key) {
+        const res = await fetch(G_BASE + '/personalapitoken-service/personal-api/personal-api-key/token', {
+          method: 'POST', headers: { Authorization: 'ApiKey ' + key }
+        });
+        if (res.status === 401 || res.status === 403) throw new ConnErr('Garmin menolak kunci (salah atau sudah kedaluwarsa).');
+        if (!res.ok) throw new ConnErr(`Garmin menjawab status ${res.status} saat menukar kunci.`);
+        let txt = (await res.text()).trim();
+        try { const j = JSON.parse(txt); txt = j.access_token || j.token || txt; } catch { /* teks JWT biasa */ }
+        return txt.replace(/^"|"$/g, '');
+      }
+      async function gGet(path, tok, asBuffer) {
+        const res = await fetch(G_BASE + path, { headers: { Authorization: 'Bearer ' + tok } });
+        if (res.status === 401) throw new ConnErr('Token Garmin ditolak (berlaku 24 jam).');
+        if (res.status === 429) throw new ConnErr('RATE');
+        if (!res.ok) throw new ConnErr(`Garmin menjawab status ${res.status} untuk ${path.split('?')[0]}.`);
+        return asBuffer ? res.arrayBuffer() : res.json();
+      }
+      async function garminImport() {
+        const key = $c('garminKey').value.trim();
+        if (!key) { say('Tempel Personal API Key Garmin dulu.'); return; }
+        store.set(KEY_G, $c('garminRemember').checked ? key : '');
+        const year = +$c('connYear').value;
+        const files = [];
+        let rateHit = false, pending = 0, skipped = 0;
+        try {
+          say('Garmin: menukar kunci menjadi token…');
+          const tok = await gToken(key);
+          say('Garmin: mengambil daftar aktivitas…');
+          const list = [];
+          for (let start = 0; start < 1000; start += 100) {
+            const q = `?start=${start}&limit=100&startDate=${year}-01-01&endDate=${year}-12-31`;
+            const chunk = await gGet('/activitylist-service/activities/search/activities' + q, tok);
+            if (!Array.isArray(chunk)) throw new ConnErr('Bentuk jawaban daftar aktivitas Garmin tidak dikenali (bukan daftar). Format API mungkin berbeda dari dugaan.');
+            list.push(...chunk);
+            if (chunk.length < 100) break;
+            await sleep(300);
+          }
+          const todo = list.filter(a => {
+            const tk = (a.activityType && a.activityType.typeKey) || '';
+            if (/indoor|treadmill|virtual/i.test(tk)) { skipped++; return false; }
+            if (!wantKind(kindFromText(tk.replace(/_/g, ' '), false))) { skipped++; return false; }
+            return a.activityId && !done.has('g' + a.activityId);
+          });
+          let n = 0;
+          for (const a of todo) {
+            if (n >= MAX_PER_RUN) { pending = todo.length - n; break; }
+            say(`Garmin: mengunduh berkas FIT ${n + 1} dari ${Math.min(todo.length, MAX_PER_RUN)}…`);
+            try {
+              const buf = await gGet('/download-service/files/activity/' + a.activityId, tok, true);
+              const u8 = new Uint8Array(buf);
+              let fit = null;
+              if (u8[0] === 0x50 && u8[1] === 0x4b) {
+                const z = await readZipArchive(buf);
+                const ent = [...z.values()].find(e => /\.fit$/i.test(e.name));
+                if (ent) fit = await ent.asyncBytes();
+              } else if (u8[8] === 0x2e && u8[9] === 0x46) {
+                fit = u8;
+              }
+              if (fit) { files.push(new File([fit], `garmin-${a.activityId}.fit`)); done.add('g' + a.activityId); }
+              else skipped++;
+            } catch (e) {
+              if (e instanceof ConnErr && e.message === 'RATE') { rateHit = true; pending = todo.length - n; break; }
+              throw e;
+            }
+            n++;
+            await sleep(400);
+          }
+        } catch (e) {
+          if (e instanceof ConnErr && e.message === 'RATE') rateHit = true;
+          else { say(netErr(e, 'Garmin')); if (!files.length) return; }
+        }
+        if (files.length) await handleFileSelection(files, true);
+        say(`Garmin: ${files.length} aktivitas diambil dan digabung.`
+          + (skipped ? ` ${skipped} dilewati (jenis lain, dalam ruangan, atau berkas tidak terbaca).` : '')
+          + (rateHit ? ' Garmin membatasi permintaan; coba lagi nanti.' : '')
+          + (pending && !rateHit ? ` ${pending} aktivitas lagi belum diambil; tekan tombol lagi.` : '')
+          + ' Jalur ini membawa data rekaman FIT; estimasi seperti VO2 max dan waktu pemulihan bisa tidak ikut.');
+      }
+      $c('garminForget').addEventListener('click', () => { store.set(KEY_G, ''); $c('garminKey').value = ''; $c('garminRemember').checked = false; say('Kunci Garmin tersimpan dihapus dari peramban ini.'); });
+
+      function guard(fn) {
+        return async () => {
+          if (busy) return;
+          busy = true;
+          ['stravaGo', 'garminGo'].forEach(id => { $c(id).disabled = true; });
+          try { await fn(); } catch (e) { say(netErr(e, 'server')); } finally {
+            busy = false;
+            ['stravaGo', 'garminGo'].forEach(id => { $c(id).disabled = false; });
+          }
+        };
+      }
+      $c('stravaGo').addEventListener('click', guard(stravaImport));
+      $c('garminGo').addEventListener('click', guard(garminImport));
+    })();
 
     dom.resetDemoBtn.addEventListener('click', () => {
       const { demo, demoExtra } = generateDemoActivities();
