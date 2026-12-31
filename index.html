@@ -365,24 +365,57 @@
 
     .nav-lang { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; opacity: .9; }
     .nav-lang select { width: auto; min-width: 0; padding: 4px 8px; }
+
+    /* v5.25 aksesibilitas */
+    nav button, .btn-row button, button, select, summary,
+    input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]) { min-height: 44px; }
+    .btn-subtle { font-size: 13px; padding: 9px 12px; }
+    input, select, textarea { font-size: 16px; }
+    label, p { font-size: 14px; }
+    .mini-card .k, .tooltip .tt-sub, .vo2cat-note, .connect-note, .connect-check, .connect-steps, .nav-pill-info { font-size: 12px; }
+    .check-row, .connect-check { min-height: 44px; align-items: center; }
+    .check-row input[type="checkbox"], .connect-check input[type="checkbox"] { width: 22px; height: 22px; }
+    .dropzone input[type="file"] { min-height: 44px; }
+    summary { display: flex; align-items: center; cursor: pointer; }
+    nav button[aria-current="page"] { background: var(--fg); color: #111; border-color: var(--fg); }
+    :focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
+    }
+
+    /* v5.26 alur */
+    nav { align-items: flex-start; gap: 10px 18px; }
+    .nav-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .nav-results { flex: 1 1 100%; }
+    .nav-step { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--mut); min-height: 44px; }
+    .nav-step b { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--acc); color: #111; font-size: 12px; letter-spacing: 0; }
+    .nav-adv > summary { cursor: pointer; list-style: none; }
+    .nav-adv > summary::before { content: "+"; display: inline-grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--line); border-radius: 50%; }
+    .nav-adv[open] > summary::before { content: "\2212"; }
+    .nav-adv[open] { flex: 1 1 100%; }
+    .flow-next { align-self: flex-start; }
+    .nav-lang { flex-direction: row; align-items: center; }
+    .nav-lang select { min-height: 36px; }
   </style>
 </head>
 <body>
   <nav aria-label="Halaman">
-    <button type="button" data-view="poster" aria-current="true">Poster</button>
-    <button type="button" data-view="ampm">AM vs PM</button>
-    <button type="button" data-view="jejak">Jejak Peta</button>
-    <button type="button" data-view="analisis">Analisis</button>
-    <button type="button" data-view="rute">Satu rute</button>
-    <button type="button" data-view="kalender">Kalender</button>
-    <button type="button" data-view="langkah">Langkah</button>
-    <button type="button" data-view="teknik">Teknik lari</button>
-    <button type="button" data-view="flyover">Flyover 3D</button>
-    <button type="button" data-view="track">Overlay rute</button>
-    <button type="button" data-view="recap">Rekap animasi</button>
-    <button type="button" data-view="mosaic">Mosaik rute</button>
-    <button type="button" data-view="heat">Peta panas</button>
-    <button type="button" data-view="share">Kartu bagikan</button>
+    <div class="nav-group" role="group" aria-label="Langkah 1, Unggah"><span class="nav-step"><b>1</b> Unggah</span><button type="button" data-view="unggah">Unggah data</button></div>
+    <div class="nav-group" role="group" aria-label="Langkah 2, Pilih"><span class="nav-step"><b>2</b> Pilih</span><button type="button" data-view="pilih">Jenis, tahun, nama</button></div>
+    <div class="nav-group nav-results" role="group" aria-label="Langkah 3, Hasil"><span class="nav-step"><b>3</b> Hasil</span>
+      <button type="button" data-view="poster">Poster</button>
+      <button type="button" data-view="ampm">AM vs PM</button>
+      <button type="button" data-view="jejak">Jejak Peta</button>
+      <button type="button" data-view="analisis">Analisis</button>
+      <button type="button" data-view="rute">Satu rute</button>
+      <button type="button" data-view="kalender">Kalender</button>
+      <button type="button" data-view="langkah">Langkah</button>
+      <button type="button" data-view="track">Overlay rute</button>
+      <button type="button" data-view="recap">Rekap animasi</button>
+      <button type="button" data-view="mosaic">Mosaik rute</button>
+      <button type="button" data-view="heat">Peta panas</button>
+      <button type="button" data-view="share">Kartu bagikan</button></div>
+    <details class="nav-group nav-adv" id="navAdv"><summary class="nav-step">Lanjutan</summary><button type="button" data-view="teknik">Teknik lari</button><button type="button" data-view="flyover">Flyover 3D</button></details>
     <label class="nav-lang">Bahasa gambar <select id="lang" aria-label="Bahasa teks pada gambar dan video"><option value="id">Indonesia</option><option value="en">English</option></select></label>
     <span id="sourceBadge" class="nav-pill-info">Mode: Data Contoh</span>
   </nav>
@@ -390,6 +423,30 @@
   <!-- ===================================================================== -->
   <!-- HALAMAN 1: POSTER KISI RUTE                                           -->
   <!-- ===================================================================== -->
+  <main id="viewUpload" hidden>
+    <section class="controls">
+      <h1>1 · Unggah data</h1>
+      <p>Mulai dari berkas ekspor Strava atau Garmin, atau ambil langsung dari akun Anda. Seluruh berkas diproses di perangkat ini dan tidak diunggah ke server.</p>
+      <div id="uploadSlot" class="controls"></div>
+      <div class="btn-row"><button type="button" class="btn-primary flow-next" data-go="pilih">Lanjut: Pilih jenis dan tahun</button></div>
+    </section>
+  </main>
+
+  <main id="viewPick" hidden>
+    <section class="controls">
+      <h1>2 · Pilih</h1>
+      <p>Pilihan ini berlaku untuk semua hasil. Nama akun tampil di gambar dan video; kosongkan bila tidak ingin ditampilkan.</p>
+      <div id="pickSlot" class="controls"></div>
+      <label>Tahun
+        <select id="yearPick"></select>
+      </label>
+      <div class="btn-row">
+        <button type="button" data-go="unggah">Kembali: Unggah</button>
+        <button type="button" class="btn-primary flow-next" data-go="poster">Lanjut: Lihat hasil</button>
+      </div>
+    </section>
+  </main>
+
   <main id="viewPoster">
     <section class="controls">
       <h1>Poster Lari Tahunan</h1>
@@ -462,7 +519,7 @@
         <p id="connStatus" class="status-badge" role="status" hidden></p>
       </details>
 
-      <p id="status" class="status-badge" role="status">Poster di samping memakai data contoh.</p>
+      <p id="status" class="status-badge" role="status">Saat ini memakai data contoh.</p>
 
       <div class="grid-2">
         <label>
@@ -757,7 +814,7 @@
   <main id="viewFly" hidden>
     <section class="controls">
 <h1>Flyover lari 3D</h1>
-<p>Data diambil dari berkas yang diunggah di halaman Poster.</p>
+<p>Data diambil dari berkas yang diunggah di langkah 1 (Unggah).</p>
 <label>Pilih lari<select id="pick" disabled></select></label>
 <label>Judul di video <input id="ftitle" value="LARI SAYA" maxlength="24"></label>
 <label>Nama akun atau pelari (boleh kosong)<input id="fwho" maxlength="32" placeholder="@akunanda"></label>
@@ -6807,7 +6864,7 @@ window.NightSky = (() => {
       const pmCount = filteredList.length - amCount;
 
       dom.ampmNote.textContent = isDemoData
-        ? `Mode contoh: ${amCount} lari AM · ${pmCount} lari PM. Unggah arsip Anda di halaman Poster untuk data asli.`
+        ? `Mode contoh: ${amCount} lari AM · ${pmCount} lari PM. Unggah arsip Anda di langkah 1 (Unggah) untuk data asli.`
         : `${filteredList.length} ${kw()} dianalisis (${amCount} AM · ${pmCount} PM) dari ${sourcesText}.`;
 
       dom.ampmQuickCards.innerHTML = [
@@ -6816,13 +6873,13 @@ window.NightSky = (() => {
       ].map(it => `<div class="mini-card"><div class="k">${it.k}</div><div class="v">${it.v}</div></div>`).join('');
 
       dom.analysisNote.textContent = isDemoData
-        ? 'Ini menggunakan data contoh. Unggah berkas aktivitas Anda di halaman Poster agar statistik dihitung dari data asli.'
+        ? 'Ini menggunakan data contoh. Unggah berkas aktivitas Anda di langkah 1 (Unggah) agar statistik dihitung dari data asli.'
         : `Dihitung dari ${activities.length} ${kindFilter === 'run' ? 'aktivitas lari' : kw()} (${sourcesText}).`;
 
       dom.mergeActionRow.hidden = isDemoData;
 
       const page = currentPage();
-      for (const sel of [dom.yearAmPm, dom.yearJejak, dom.yearAnalysis]) sel.value = dom.year.value;
+      for (const sel of [dom.yearAmPm, dom.yearJejak, dom.yearAnalysis, document.getElementById('yearPick')]) sel.value = dom.year.value;
       if (page === 'poster') renderPosterToCanvas(dom.posterCanvas, dom.bgMode.value, 1);
       if (page === 'ampm') renderAmPmToCanvas(dom.ampmCanvas, 1);
       const jejakResult = page === 'jejak' ? renderJejakToCanvas(dom.jejakCanvas, 1) : null;
@@ -6856,7 +6913,7 @@ window.NightSky = (() => {
 
     function populateYearSelectors() {
       const uniqueYears = [...new Set(activities.map(a => a.date.getFullYear()))].sort((a, b) => b - a);
-      for (const selectEl of [dom.year, dom.yearAmPm, dom.yearJejak, dom.yearAnalysis, document.getElementById('yearCard')]) {
+      for (const selectEl of [dom.year, dom.yearAmPm, dom.yearJejak, dom.yearAnalysis, document.getElementById('yearCard'), document.getElementById('yearPick')]) {
         selectEl.replaceChildren(
           ...uniqueYears.map(yr => new Option(String(yr), String(yr))),
           new Option('Semua tahun', 'all')
@@ -7282,7 +7339,7 @@ window.NightSky = (() => {
       refreshAll();
     });
 
-    [dom.yearAmPm, dom.yearJejak, dom.yearAnalysis, document.getElementById('yearCard')].forEach(sel => {
+    [dom.yearAmPm, dom.yearJejak, dom.yearAnalysis, document.getElementById('yearCard'), document.getElementById('yearPick')].forEach(sel => {
       sel.addEventListener('change', () => {
         dom.year.value = sel.value;
         refreshAll();
@@ -7480,9 +7537,12 @@ window.NightSky = (() => {
       document.getElementById('viewMosaic').hidden = hash !== 'mosaic';
       document.getElementById('viewHeat').hidden = hash !== 'heat';
       document.getElementById('viewShare').hidden = hash !== 'share';
+      document.getElementById('viewUpload').hidden = hash !== 'unggah';
+      document.getElementById('viewPick').hidden = hash !== 'pilih';
+      if (['teknik', 'flyover'].includes(hash)) document.getElementById('navAdv').open = true;
 
       document.querySelectorAll('nav button').forEach(btn => {
-        btn.toggleAttribute('aria-current', btn.dataset.view === hash);
+        if (btn.dataset.view === hash) btn.setAttribute('aria-current', 'page'); else btn.removeAttribute('aria-current');
       });
       refreshAll();
       window.extraPages.fly(hash === 'flyover');
@@ -7508,6 +7568,20 @@ window.NightSky = (() => {
     })();
 
     window.addEventListener('hashchange', syncActiveRoute);
+
+
+    // v5.26: pindahkan panel unggah dan pilihan ke halaman langkah 1 dan 2 (id tetap, jadi semua kode lama tetap bekerja)
+    (function () {
+      const $f = id => document.getElementById(id);
+      const up = $f('uploadSlot'), pk = $f('pickSlot');
+      ['dropZone', 'mergeActionRow', 'appendFilesInput', 'connectBox', 'status'].forEach(id => up.appendChild($f(id)));
+      pk.appendChild($f('handle').closest('.grid-2'));
+      pk.appendChild($f('kindFilter').closest('label'));
+      document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => {
+        location.hash = b.dataset.go === 'poster' ? '' : b.dataset.go;
+        window.scrollTo(0, 0);
+      }));
+    })();
 
     // Inisialisasi Awal
     const { demo, demoExtra } = generateDemoActivities();
