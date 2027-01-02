@@ -817,6 +817,7 @@
 <p>Data diambil dari berkas yang diunggah di langkah 1 (Unggah).</p>
 <label>Pilih lari<select id="pick" disabled></select></label>
 <label>Judul di video <input id="ftitle" value="LARI SAYA" maxlength="24"></label>
+<label>Nama aktivitas di video (kosong = nama dari berkas)<input id="fname" maxlength="40" placeholder="mis. Magetan Mendaki"></label>
 <label>Nama akun atau pelari (boleh kosong)<input id="fwho" maxlength="32" placeholder="@akunanda"></label>
 <label>Durasi video<select id="dur"><option value="35">35 detik</option><option value="55" selected>55 detik</option><option value="75">75 detik</option></select></label>
 <label>Kelancaran<select id="fps"><option value="60" selected>60 fps (waktu pembuatan sekitar 2 kali)</option><option value="30">30 fps (lebih cepat dibuat)</option></select></label>
@@ -825,7 +826,7 @@
 <fieldset class="vopts"><legend>Kamera dan langit</legend>
 <label>Kamera<select id="fcam"><option value="0">Ikuti titik (bawaan)</option><option value="1">Stabil, tidak ikut berkelok</option><option value="2">Sangat stabil</option></select></label>
 <label><input type="checkbox" id="fdown"> Saat turun gunung, kamera tidak berputar balik (tampak seperti video mundur)</label>
-<label>Langit<select id="fsky"><option value="day">Siang (bawaan)</option><option value="night">Malam berbintang</option></select></label>
+<label>Langit<select id="fsky"><option value="day">Siang (bawaan)</option><option value="night">Malam berbintang</option><option value="space">Angkasa, tanpa atmosfer (hitam pekat)</option></select></label>
 <label><input type="checkbox" id="fcon" checked disabled> Garis rasi bintang</label>
 <label><input type="checkbox" id="fcname" disabled> Nama rasi</label>
 </fieldset>
@@ -1567,7 +1568,7 @@ function overview(){
 }
 // video pendek berarti kamera bergerak lebih cepat: naikkan kamera agar petak peta sempat dimuat
 const followZoom=()=>15.3-Math.max(0,Math.min(.8,Math.log2(route.c[route.c.length-1]/(+$('dur').value-11)/150)*.6));
-const nightOn=()=>$('fsky').value==='night';
+const nightOn=()=>$('fsky').value!=='day', spaceOn=()=>$('fsky').value==='space';
 // jendela rata-rata arah (m di belakang/depan), tetapan waktu (dtk), batas putar (derajat/dtk), jendela posisi kamera (m), jarak maksimum kamera dari pelari (m)
 const CAMS=[{b:150,f:400,tc:1.8,rate:1e9,wm:0,R:0},{b:400,f:900,tc:4,rate:10,wm:250,R:260},{b:900,f:1800,tc:8,rate:5,wm:600,R:380}];
 const camCfg=()=>CAMS[+$('fcam').value]||CAMS[0];
@@ -1614,11 +1615,12 @@ function skyEpoch(d){
   return t0+(route.timed?route.timeAt(route.offset+d):0);
 }
 const DAY_SKY={'sky-color':'#46596e','horizon-color':'#9fb0c0','fog-color':'#7d8a86','sky-horizon-blend':.6,'horizon-fog-blend':.7,'fog-ground-blend':.85};
+const SPACE_SKY={'sky-color':'rgba(0,0,0,0)','horizon-color':'rgba(0,0,0,0)','fog-color':'rgba(0,0,0,0)','sky-horizon-blend':0,'horizon-fog-blend':0,'fog-ground-blend':0};
 const NIGHT_SKY={'sky-color':'rgba(0,0,0,0)','horizon-color':'rgba(0,0,0,0)','fog-color':'#0a1020','sky-horizon-blend':.5,'horizon-fog-blend':.6,'fog-ground-blend':.9};
 function applyNight(){
   const n=nightOn();
   $('fcon').disabled=$('fcname').disabled=!n;
-  try{map.setSky(n?NIGHT_SKY:DAY_SKY);map.setPaintProperty('sat','raster-brightness-max',n?.3:.72);map.setPaintProperty('sat','raster-saturation',n?-.4:-.12);map.setPaintProperty('sat','raster-contrast',n?.15:0)}catch(e){}
+  try{map.setSky(n?(spaceOn()?SPACE_SKY:NIGHT_SKY):DAY_SKY);map.setPaintProperty('sat','raster-brightness-max',n?(spaceOn()?.95:.85):.72);map.setPaintProperty('sat','raster-brightness-min',n?.04:0);map.setPaintProperty('sat','raster-saturation',n?-.15:-.12);map.setPaintProperty('sat','raster-contrast',n?.22:0)}catch(e){}
 }
 // jarak aman kamera dan garis pandang di atas medan (meter, sudah termasuk pembesaran vertikal; ujung dekat pelari tidak dihitung); Infinity bila medan belum termuat
 function terrainMargin(){
@@ -1726,7 +1728,7 @@ map.on('render',()=>{
   const sky=g.createLinearGradient(0,0,0,H*.3);sky.addColorStop(0,'#46596e');sky.addColorStop(1,'#8d9ca6');
   if(nightOn()&&route){
     const sg=g.createLinearGradient(0,0,0,H*.5);sg.addColorStop(0,'#01030a');sg.addColorStop(.6,'#091226');sg.addColorStop(1,'#1a2640');
-    g.fillStyle=sg;g.fillRect(0,0,W,H);
+    g.fillStyle=spaceOn()?'#000':sg;g.fillRect(0,0,W,H);
     const tr=map.transform,sc=W/$('stage').clientWidth;
     window.NightSky.draw(g,{W,H,u,F:(tr.height/2)/Math.tan(tr._fov/2)*sc,cx:tr.centerPoint.x*sc,cy:tr.centerPoint.y*sc,bearing:map.getBearing(),pitch:map.getPitch(),epoch:skyT,lat:skyLL[1],lng:skyLL[0],lines:$('fcon').checked,names:$('fcname').checked,english:I18N.lang==='en'});
   }else{g.fillStyle=sky;g.fillRect(0,0,W,H)}
@@ -1767,15 +1769,15 @@ map.on('render',()=>{
   }
   if(route&&marks.start)circle(marks.start,7,'#7ccf4a','#20380f',2);
   if(route&&marks.runner)circle(marks.runner,9,'#ff4d00','#fff',3.5);
-  const say=(s,x,y,size,w=700,color='#fff',max=W*.9)=>{g.font=`${w} ${size*u}px system-ui,sans-serif`;g.textAlign='center';g.fillStyle=color;g.shadowColor='rgba(0,0,0,.8)';g.shadowBlur=7*u;g.fillText(s,x,y*u,max);g.shadowBlur=0};
+  const say=(s,x,y,size,w=700,color='#fff',max=W*.9)=>{let sz=size*u;g.font=`${w} ${sz}px system-ui,sans-serif`;const tw=g.measureText(s).width;if(tw>max)sz=Math.max(sz*max/tw,size*u*.68);g.font=`${w} ${sz}px system-ui,sans-serif`;g.textAlign='center';g.fillStyle=color;g.shadowColor='rgba(0,0,0,.8)';g.shadowBlur=7*u;g.fillText(s,x,y*u,max);g.shadowBlur=0};
   if(route){
     const date=$('oDate').checked?route.when:'', who=$('fwho').value.trim(), up=who?21:0, down=up+(date?21:0);
-    const cols=[...(hud.cols||[]),...(hud.time?[hud.time]:[])], four=cols.length>3, gap=Math.min(W/cols.length,(four?150:200)*u);
+    const cols=[...(hud.cols||[]),...(hud.time?[hud.time]:[])], four=cols.length>3, gap=Math.min((W-60*u)/cols.length,(four?150:200)*u);
     const shade=g.createLinearGradient(0,0,0,(260+down)*u);shade.addColorStop(0,'rgba(0,0,0,.55)');shade.addColorStop(1,'rgba(0,0,0,0)');
     g.fillStyle=shade;g.fillRect(0,0,W,(260+down)*u);
     say($('ftitle').value.toUpperCase(),W/2,89,33,900);
     if(who)say(who,W/2,115,16,600,'#ffb38f');
-    say(route.a.name||'Lari',W/2,115+up,16);
+    say($('fname').value.trim()||route.a.name||'Lari',W/2,115+up,16);
     if(date)say(date,W/2,136+up,13,500,'#e6e6e6');
     cols.forEach(([label,v,unit],i)=>{const x=W/2+(i-(cols.length-1)/2)*gap, max=gap-8*u;
       say(label,x,157+down,13,600,'#fff',max);say(v,x,196+down,33,800,'#fff',max);say(unit,x,217+down,13,700,'#fff',max)});
@@ -1790,6 +1792,7 @@ map.on('render',()=>{
   g.fillText('© Esri, Maxar · © OpenStreetMap · OpenFreeMap · Terrain: Mapzen/AWS',8*u,H-8*u);
 });
 
+$('fname').oninput=()=>{if(route)map.triggerRepaint()};
 $('fwho').oninput=()=>{$('fwho').dataset.typed=1;if(route)map.triggerRepaint()};
 document.addEventListener('langchange',()=>{if(route){hudAt=-1;show($('seek').value/1000*+$('dur').value)}});
 for(const id of ['fcam','fdown','fsky','fcon','fcname'])$(id).onchange=()=>{if(id==='fsky')applyNight();if(route){last=0;hudAt=-1;show($('seek').value/1000*+$('dur').value)}else map.triggerRepaint()};
