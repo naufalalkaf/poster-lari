@@ -830,7 +830,7 @@
 <label><input type="checkbox" id="fcon" checked disabled> Garis rasi bintang</label>
 <label><input type="checkbox" id="fcname" disabled> Nama rasi</label>
 </fieldset>
-<fieldset class="vopts"><legend>Tampilkan di video</legend><label><input type="checkbox" id="oPace" checked> Pace (lari) atau kecepatan (mendaki, jalan kaki, sepeda)</label><label><input type="checkbox" id="oTime" checked> Waktu berjalan</label><label><input type="checkbox" id="oSplit" checked> Split per km</label><label><input type="checkbox" id="oDate" checked> Tanggal dan jam</label></fieldset>
+<fieldset class="vopts"><legend>Tampilkan di video</legend><label><input type="checkbox" id="oPace" checked> Pace (lari) atau kecepatan (mendaki, jalan kaki, sepeda)</label><label><input type="checkbox" id="oTime" checked> Waktu berjalan</label><label><input type="checkbox" id="oAsc" checked> Tanjakan (ketinggian saat berjalan, total di akhir)</label><label><input type="checkbox" id="oDist" checked> Jarak</label><label><input type="checkbox" id="oCal" checked> Kalori (hanya bila ada di data)</label><label><input type="checkbox" id="oSplit" checked> Split per km</label><label><input type="checkbox" id="oDate" checked> Tanggal dan jam</label></fieldset>
 <label>Posisi waktu <input id="seek" type="range" min="0" max="1000" value="0" disabled></label>
 <button id="play" disabled>Putar</button>
 <button id="rec" disabled>Buat dan unduh video</button>
@@ -1028,6 +1028,7 @@
       'PACE TERCEPAT': 'FASTEST PACE', 'PACE TIAP PENGULANGAN (MAKIN TINGGI MAKIN CEPAT)': 'PACE PER REPEAT (HIGHER = FASTER)',
       'PANJANG LANGKAH': 'STRIDE LENGTH', 'PANJANG LANGKAH PER BULAN (CM)': 'STRIDE LENGTH PER MONTH (CM)',
       'PR · TERJAUH': 'PR · LONGEST', 'PR · TANJAKAN MAKS': 'PR · MAX ASCENT', 'RATA-RATA': 'AVERAGE', 'RATA-RATA JARAK': 'AVG DISTANCE',
+      'Kec. rata-rata': 'Avg Speed', 'Kalori': 'Calories', 'Total Kalori': 'Total Calories', 'kkal': 'kcal',
       'Buruk': 'Poor', 'Cukup': 'Fair', 'Baik': 'Good', 'Sangat baik': 'Excellent', 'Superior': 'Superior', 'Laki-laki': 'Male', 'Perempuan': 'Female', 'KATEGORI USIA': 'AGE CATEGORY',
       'TERJAUH': 'LONGEST', 'Terjauh': 'Longest', 'TITIK START': 'START POINTS', 'TOTAL DI RUTE INI': 'TOTAL ON THIS ROUTE',
       'TOTAL JARAK': 'TOTAL DISTANCE', 'WAKTU DI TIAP ZONA DETAK JANTUNG': 'TIME IN EACH HEART RATE ZONE',
@@ -1671,14 +1672,13 @@ function show(sec){
   marks={trail:run>0?trail:null,start:[route.p[0][1],route.p[0][0]],runner:sec>=t2-1&&sec<t4+2.5?pos.ll:null};
 
   const summary=sec<t1+.8||sec>=t4+1;
-  const isRun=kindOf(a)==='run',showPace=$('oPace').checked;
-  if(summary)hud={cols:[...(showPace?[isRun?['Pace Rata-rata',a.dist&&a.time?mmss(a.time/a.dist*1000):'–','/km']:['Kecepatan Rata-rata',a.dist&&a.time?comma(a.dist/1000/(a.time/3600)):'–','km/j']]:[]),['Total tanjakan',String(Math.round(a.asc||0)),'m'],['Total Jarak',comma((a.dist||len)/1000),'km']]};
+  const isRun=kindOf(a)==='run',showPace=$('oPace').checked,showCal=$('oCal').checked&&a.kcal>0;
+  if(summary)hud={cols:[...(showPace?[isRun?['Pace Rata-rata',a.dist&&a.time?mmss(a.time/a.dist*1000):'–','/km']:['Kec. rata-rata',a.dist&&a.time?comma(a.dist/1000/(a.time/3600)):'–','km/j']]:[]),...($('oAsc').checked?[['Total tanjakan',String(Math.round(a.asc||0)),'m']]:[]),...($('oDist').checked?[['Total Jarak',comma((a.dist||len)/1000),'km']]:[]),...(showCal?[['Total Kalori',String(Math.round(a.kcal)),'kkal']]:[])]};
   else if(sec-hudAt>.25||sec<hudAt||hud.sum){
     hudAt=sec;
     const s=at(d-60),e=at(d+60),span=Math.min(len,d+60)-Math.max(0,d-60),secs=e.time-s.time;
     const pace=span>5&&secs>0?secs/span*1000:NaN;
-    hud={cols:[...(showPace?[isRun?['Pace',pace<1500?mmss(pace):'–','/km']:['Kecepatan',span>5&&secs>0?comma(span/secs*3.6):'–','km/j']]:[]),['Ketinggian',Number.isFinite(pos.ele)?String(Math.round(pos.ele)):'–','m'],
-      ['Jarak',comma((run>0?offset+d:0)*((a.dist||full)/full)/1000),'km']]};
+    hud={cols:[...(showPace?[isRun?['Pace',pace<1500?mmss(pace):'–','/km']:['Kecepatan',span>5&&secs>0?comma(span/secs*3.6):'–','km/j']]:[]),...($('oAsc').checked?[['Ketinggian',Number.isFinite(pos.ele)?String(Math.round(pos.ele)):'–','m']]:[]),...($('oDist').checked?[['Jarak',comma((run>0?offset+d:0)*((a.dist||full)/full)/1000),'km']]:[]),...(showCal?[['Kalori',String(Math.round(a.kcal*(run>0?clamp(route.timed&&route.total>0?route.timeAt(offset+d)/route.total:(offset+d)/full):0))),'kkal']]:[])]};
   }
   hud.sum=summary;
   if($('oTime').checked){
@@ -1713,6 +1713,7 @@ function choose(){
   const wd=when&&!isNaN(when)?when:null;Object.defineProperty(route,'when',{configurable:true,get:()=>wd?wd.toLocaleDateString(I18N.loc(),{weekday:'long',day:'numeric',month:'long',year:'numeric'})+(route.a.noTime?'':' · '+wd.toLocaleTimeString(I18N.loc(),{hour:'2-digit',minute:'2-digit',hour12:false})):''})}
   route.summit=findSummit(route);
   $('fdown').disabled=!route.summit;
+  $('oCal').disabled=!(a.kcal>0);
   route.top=overview();
   placesReady=worker?Promise.resolve():loadPlaces(p);
   last=0;$('seek').value=0;show(0);
@@ -1779,8 +1780,10 @@ map.on('render',()=>{
     if(who)say(who,W/2,115,16,600,'#ffb38f');
     say($('fname').value.trim()||route.a.name||'Lari',W/2,115+up,16);
     if(date)say(date,W/2,136+up,13,500,'#e6e6e6');
-    cols.forEach(([label,v,unit],i)=>{const x=W/2+(i-(cols.length-1)/2)*gap, max=gap-8*u;
-      say(label,x,157+down,13,600,'#fff',max);say(v,x,196+down,33,800,'#fff',max);say(unit,x,217+down,13,700,'#fff',max)});
+    {const max=gap-10*u, fit=(w,base,idx,floor)=>{g.font=`${w} ${base*u}px system-ui,sans-serif`;let mw=0;for(const c of cols)mw=Math.max(mw,g.measureText(c[idx]).width);return Math.max(floor,Math.min(base,base*max/(mw||1)))};
+      const vs=fit(800,33,1,18), ls=fit(600,13,0,9), us=fit(700,13,2,9);
+      cols.forEach(([label,v,unit],i)=>{const x=W/2+(i-(cols.length-1)/2)*gap;
+        say(label,x,157+down,ls,600,'#fff',max);say(v,x,196+down,vs,800,'#fff',max);say(unit,x,217+down,us,700,'#fff',max)})}
     if(hud.split){
       g.font=`800 ${26*u}px system-ui,sans-serif`;
       const w=g.measureText(hud.split).width+36*u, y=H-74*u;
@@ -1796,7 +1799,7 @@ $('fname').oninput=()=>{if(route)map.triggerRepaint()};
 $('fwho').oninput=()=>{$('fwho').dataset.typed=1;if(route)map.triggerRepaint()};
 document.addEventListener('langchange',()=>{if(route){hudAt=-1;show($('seek').value/1000*+$('dur').value)}});
 for(const id of ['fcam','fdown','fsky','fcon','fcname'])$(id).onchange=()=>{if(id==='fsky')applyNight();if(route){last=0;hudAt=-1;show($('seek').value/1000*+$('dur').value)}else map.triggerRepaint()};
-for(const id of ['oPace','oTime','oSplit','oDate'])$(id).onchange=()=>{if(route){hudAt=-1;show($('seek').value/1000*+$('dur').value)}};
+for(const id of ['oPace','oTime','oAsc','oDist','oCal','oSplit','oDate'])$(id).onchange=()=>{if(route){hudAt=-1;show($('seek').value/1000*+$('dur').value)}};
 function stop(){
   cancelAnimationFrame(raf);raf=0;job++;$('play').textContent='Putar';
 }
@@ -4115,6 +4118,7 @@ window.NightSky = (() => {
         date: startSec ? new Date(startSec * 1000) : null,
         name: '',
         hr: sessionRecord?.[16],
+        kcal: sessionRecord?.[11] > 0 ? sessionRecord[11] : undefined,
         maxHr: sessionRecord?.[17],
         kind: sessionRecord ? kindFromFitSport(sessionRecord[5]) : (points.length > 1 ? 'run' : null),
         isRun: sessionRecord ? (sessionRecord[5] === undefined || sessionRecord[5] === 1) : points.length > 1
@@ -4293,6 +4297,7 @@ window.NightSky = (() => {
                 maxTemp: item.maxTemperature ?? null,
                 vo2Max: item.vO2MaxValue ?? null,
                 steps: item.steps ?? null,
+                kcal: item.calories > 0 ? item.calories / 4.184 : null, // ekspor Garmin memakai kilojoule
                 hrZones: [
                   (item.hrTimeInZone_1 || 0) / 1000,
                   (item.hrTimeInZone_2 || 0) / 1000,
@@ -4441,7 +4446,7 @@ window.NightSky = (() => {
       for (const k of [
         'hr', 'maxHr', 'aerobicTE', 'anaerobicTE', 'teLabel',
         'gct', 'strideLength', 'vertOsc', 'vertRatio', 'avgPower', 'normPower',
-        'cadenceDouble', 'minTemp', 'maxTemp', 'vo2Max', 'steps', 'relativeEffort',
+        'cadenceDouble', 'minTemp', 'maxTemp', 'vo2Max', 'steps', 'kcal', 'relativeEffort',
         'gapSpeed', 'weatherTemp', 'weatherHumidity', 'weatherWind'
       ]) {
         if ((merged[k] === undefined || merged[k] === null || merged[k] === 0) && incoming[k] !== undefined && incoming[k] !== null) {
@@ -4525,6 +4530,7 @@ window.NightSky = (() => {
             const colWind = findCol('Wind Speed', 'Kecepatan Angin');
             const colWatts = findCol('Average Watts', 'Daya Rata-rata');
             const colSteps = findCol('Total Steps', 'Total Langkah');
+            const colCal = findCol('Calories', 'Kalori');
 
             for (const row of rows.slice(1)) {
               const rowKind = kindFromText(row[colType], false);
@@ -4556,6 +4562,7 @@ window.NightSky = (() => {
               const wind = parseNum(colWind);
               const watts = parseNum(colWatts);
               const steps = parseNum(colSteps);
+              const calStrava = parseNum(colCal);
 
               if (d !== null) meta.dist = distInMeters ? d : d * 1000;
               if (t !== null) meta.time = t;
@@ -4570,6 +4577,7 @@ window.NightSky = (() => {
               if (wind !== null) meta.weatherWind = wind;
               if (watts !== null && watts > 0) meta.avgPower = watts;
               if (steps !== null && steps > 0) meta.steps = steps;
+              if (calStrava !== null && calStrava > 0) meta.kcal = calStrava;
               if (/^(1|1\.0|true|ya|yes)$/i.test((row[colComp] || '').trim())) meta.flag = true;
 
               const parsedDate = parseStravaCsvDate(row[colDate]);
